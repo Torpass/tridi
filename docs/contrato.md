@@ -84,6 +84,9 @@ Lo produce la captura 2.0 (`data/capture2/to_poseclip.py`, fusionando GVHMR y Wi
     {
       "t": 0.0,
       "joints": [[x, y, z, visibility], ...],  // 33 entradas
+      "spine": [[x, y, z], ...],               // opcional; 4 vértebras SMPL-X [3, 6, 9, 12] (spine1, spine2, spine3, neck) en el espacio del contrato, ancladas al punto medio de caderas suavizado
+      "smplx_global_orient": [rx, ry, rz],     // opcional; orientación global de la pelvis (axis-angle) en el espacio del contrato
+      "smplx_body_pose": [...],                // opcional; 63 flotantes (21 × 3 rotvecs locales padre-relativos para articulaciones SMPL-X 1..21, con muñecas WiLoR en índices 19, 20 cuando se vieron)
       "hands": {                           // opcional; 21 puntos por mano vista, en el mismo espacio que joints
         "left": null,                      // null si no se vio o no coincidió con la muñeca del sujeto
         "right": [[x, y, z], ...]          // 0 muñeca, 1-4 pulgar, 5-8 índice, 9-12 mayor, 13-16 anular, 17-20 meñique
@@ -488,3 +491,17 @@ Clips (y, cuando existan, políticas) ya hechos que la web muestra siempre, tamb
 - **Los archivos** se quedan donde los deja su dueño: `data/clips/*.json` (Juan) y `web/clips/*.json` (sintéticos para pruebas). La web los empaqueta al compilar; no se copian.
 - **Agregar uno:** dejar el `PoseClip` en `data/clips/` y sumar una entrada a la lista. Si la entrada nombra un clip que no existe, la web la salta y avisa en la consola.
 - **Políticas:** cuando `training/` tenga la primera, cada entrada suma `"policy"` con el id de su `policy.json`. *(2026-10-24)* Para una precargada es su política de imitación (`task: "mimic"`), salida del mismo flujo que un video de usuario.
+
+## Catálogo de Componentes de Hardware y Motor del Assembler *(2026-11-10)*
+
+Fuente de verdad compartida en `physics/components/catalog.json` (exportada en JS por `physics/components/index.js` y `physics/src/index.js`, y servida en Python por `data/server.py`):
+
+- **Categorías (`buckets`):** `mcus` (`arduino_uno`, `esp32_devkit_v1`, `plc_s7_1200`), `drivers` (`l298n`, `tb6612fng`), `actuators` (`tt_gearmotor_200rpm`, `sg90_servo`, `nema17_stepper`, `pneumatic_pusher_linear`), `sensors` (`hcsr04_ultrasonic`, `apds9960_optical`, `cny70_ir_reflective`), `structures` (`wheel_tt_65mm_tpu`, `caster_front_patin`) y `presets` (`luigi_lab3`, `luigi_lab4`, `factory_cell`).
+- **Modelos 3D aislados de previsualización (`physics/models/components/*.xml`):** los **14 componentes** del catálogo cuentan con su propia escena MuJoCo 3D independiente (`nq=1, nu=1`, eje articulado interactivo y geometría física/PCB realista) generada y verificada por `physics/scripts/sync-hardware-catalog.py` y `physics/scripts/check-assembler.mjs`.
+- **Esquema de cada componente:**
+  - `id` (snake_case), `name`, `category`.
+  - `mujoco`: parámetros físicos directos para generar el MJCF (`joint_type`, `axis`, `range_rad`, `damping`, `armature`, `actuator_type`, `kp`/`kv`, `ctrlrange`, `forcerange`, `mass_kg`, `size_m`, `rgba`).
+  - `mcu`: restricciones electrónicas y de firmware (`required_pins`, `deadzone_pwm`, `max_pwm`, `locks_timer_on_arduino_uno`, `disables_pwm_pins_on_arduino_uno`, `blocking_pulsein_timeout_ms`).
+- **Endpoints en `data/server.py`:**
+  - `GET /components` → devuelve el catálogo completo combinando `physics/components/catalog.json` con los componentes personalizados registrados en `data/components/custom.json`.
+  - `POST /components` → valida (`id`, `name`, `category`, `mujoco`) y registra un componente nuevo en `data/components/custom.json` (`201 Created`).

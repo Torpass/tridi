@@ -65,7 +65,9 @@ else
   # Job control puts the tunnel in its own process group, so Ctrl+C here does not reach it; nohup
   # keeps it when the terminal closes. A quick tunnel needs no Cloudflare account.
   set -m
-  nohup cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:$port" >"$state.log" 2>&1 &
+  # http2 runs over TCP 443: many networks (hotels, offices, some ISPs) block QUIC's UDP and the
+  # quick tunnel then never connects (Cloudflare answers 530).
+  nohup cloudflared tunnel --no-autoupdate --protocol http2 --url "http://127.0.0.1:$port" >"$state.log" 2>&1 &
   echo $! >"$state.pid"
   set +m
   for _ in $(seq 60); do

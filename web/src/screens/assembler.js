@@ -3,7 +3,9 @@
 // Channel 2: Custom Robots & Mechatronics (.stl + .ino -> Pinout/Timer Audit + MuJoCo Twin + 50 Hz C99 Firmware)
 import './assembler.css';
 import {
+  buildPidDiagramLayout,
   classifyStlMeshes,
+  extractBlueprintFromUpload,
   generateIsaEngineeringDocs,
   generateMujocoXml,
   generatePidMujocoXml,
@@ -13,11 +15,20 @@ import {
   parseArduinoSketch,
   parseDxfPid,
   PID_SAMPLE_DXFS,
+  renderPidSchematicSvg,
   validateHardwarePinout,
 } from 'tridi-physics';
 import { appHeaderHTML, mountAppHeader } from '../header.js';
 import { lang, onLang } from '../i18n.js';
 import { A, T, t, title } from './strings/assembler.js';
+
+// Only Cloudflare Pages runs functions/api/pid-analyze.js. The Vercel mirror (tridi-alpha.vercel.app)
+// serves the same build without that API, so it calls production, which allows its origin.
+function pidAnalyzeEndpoint() {
+  const host = typeof location !== 'undefined' ? location.hostname : '';
+  return host.endsWith('.vercel.app') ? 'https://trytridi.com/api/pid-analyze' : '/api/pid-analyze';
+}
+import { attachPidViewport, createPidView } from '../pid-viewport.js';
 
 export { title };
 
@@ -146,44 +157,64 @@ function downloadText(filename, content, mime = 'text/plain;charset=utf-8') {
 
 export function mount(root) {
   let mode = 'pid'; // 'pid' | 'cad'
+  let pidStep = 'pick'; // 'pick' | 'result'
+  let techOpen = false;
   let sampleId = '01_batch_mixer.dxf';
   let dxfText = PID_SAMPLE_DXFS[sampleId].dxf;
-  let processGoal = PID_SAMPLE_DXFS[sampleId].processGoal[lang()] ?? PID_SAMPLE_DXFS[sampleId].processGoal.es;
-  let pidTab = 'p1'; // 'p1' | 'p1io' | 'p3' | 'p2'
+  let processGoal = ''; // goal shown in the document (typed, inferred by the AI, or the sample's)
+  // Only what the user typed goes to the AI. Sending back the goal the AI inferred on the last upload
+  // changed the payload, so re-uploading the same file missed the cache and was billed again.
+  let userGoal = '';
+  let uploadErrorKey = null;
+  let uploadStageKey = null;
+  let activeAiSpec = null;
+  let activeAiUsage = null;
+  let previewImageUrl = null;
+  let lastPdfFile = null;
+  let pdfPageCount = 1;
+  let pdfPageNumber = 1;
+  let selectedTag = null;
+  const pidView = createPidView(); // pan/zoom camera of the 2D schematic, kept across re-renders
+  let detachViewport = () => {};
+  let focusTagOnRender = null;
+  let pidTab = 'p1io'; // 'p1io' | 'p3' | 'p2'
   let plcDialect = 'scl'; // 'scl' | 'l5k'
   let cadPreset = 'luigi_lab4';
   let cadTab = 'audit'; // 'audit' | 'ino' | 'xml'
   let inoText = LAB4_DEFAULT_INO;
   let stlNames = ['1_chasis_robot.stl', '5_rin_x2.stl', '6_llanta_x2_TPU.stl', '7_cabeza_sensor_servo.stl'];
   let pinOverride = null;
+  let currentDag = null;
+  let currentSteps = [];
+  let copyTimer = null;
+  const reducedMotionQuery = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null;
+  const clearPreviewUrl = () => {
+    if (previewImageUrl?.startsWith?.('blob:')) {
+      URL.revokeObjectURL(previewImageUrl);
+    }
+    previewImageUrl = null;
+  };
+  const lazyRenderPdfToImage = async (bytes, opts) => {
+    const { renderPdfPageToImage } = await import('../pdf-render.js');
+    return renderPdfPageToImage(bytes, opts);
+  };
 
-  // Interactive P&ID process simulation state (for live visualization & fault stress-test)
+  // Interactive P&ID process simulation state (derived dynamically from the uploaded plant's sequence)
   const simState = {
-    weightKg: 142.5,
-    batches: 3,
-    stepIdx: 1, // 0=IDLE, 1=DOSING, 2=MIXING, 3=DISCHARGE
-    faultLsh: false,
-    faultMotor: false,
+    stepIdx: 0,
+    faultSensor: false,
+    faultDrive: false,
   };
 
   const modeToggleHTML = `
     <div class="asm-modes" role="tablist" ${A({ 'aria-label': 'modeAria' })}>
-      <button type="button" class="asm-mode-btn" data-mode="pid" role="tab" aria-selected="true">${T('modePid')}</button>
-      <button type="button" class="asm-mode-btn" data-mode="cad" role="tab" aria-selected="false">${T('modeCad')}</button>
+      <button type="button" class="asm-mode-btn" data-mode="pid" role="tab" aria-selected="true"><span class="only-wide">${T('modePid')}</span><span class="only-narrow">P&amp;ID</span></button>
+      <button type="button" class="asm-mode-btn" data-mode="cad" role="tab" aria-selected="false"><span class="only-wide">${T('modeCad')}</span><span class="only-narrow">CAD</span></button>
     </div>`;
 
   root.innerHTML = `
     <div class="asm-page">
-      ${appHeaderHTML({ current: 'assembler' })}
-      <div class="screen-toolbar">
-        <div class="screen-toolbar-copy">
-          <h1>Assembler</h1>
-          <p class="screen-toolbar-sub">${T('title')}</p>
-        </div>
-        <div class="screen-toolbar-actions">
-          ${modeToggleHTML}
-        </div>
-      </div>
+      ${appHeaderHTML({ current: 'assembler', rightSlot: modeToggleHTML })}
       <div class="asm-shell">
         <div class="asm-grid" id="asm-content"></div>
       </div>
@@ -214,7 +245,7 @@ export function mount(root) {
     const isConflict = !pinAudit.valid;
     const pwmColor = isConflict ? '#ff6b6b' : '#d4d8df';
     return `
-      <svg class="asm-pid-svg" viewBox="0 0 620 220" role="img" aria-label="Hardware & Pinout Schematic">
+      <svg class="asm-pid-svg" viewBox="0 0 620 220" role="img" ${A({ 'aria-label': 'svgCadAria' })}>
         <!-- Wires from MCU to peripherals -->
         <path d="M210 64 H135" stroke="${pwmColor}" stroke-width="2" fill="none" stroke-dasharray="${isConflict ? '4 3' : 'none'}"/>
         <path d="M210 106 H135" stroke="#8e96a4" stroke-width="1.8" fill="none"/>
@@ -259,263 +290,658 @@ export function mount(root) {
       </svg>`;
   }
 
-  function renderPidFlowSvg(dag) {
-    const isFault = simState.faultLsh || simState.faultMotor;
-    const fillPct = simState.faultLsh ? 96 : Math.min(90, Math.max(12, (simState.weightKg / 300) * 85));
-    const fillY = 152 - (fillPct / 100) * 76;
-    const fillH = (fillPct / 100) * 76;
-    const valveColor = !isFault && simState.stepIdx === 1 ? '#f5f5f5' : isFault ? '#ff6b6b' : '#4a515d';
-    const motorColor = !isFault && simState.stepIdx === 2 ? '#f5f5f5' : simState.faultMotor ? '#ff6b6b' : '#8e96a4';
-    const outColor = !isFault && simState.stepIdx === 3 ? '#f5f5f5' : '#4a515d';
-    const tags = dag.nodes.map((n) => n.tag);
-    const v1 = tags.find((x) => x.startsWith('FV-')) ?? 'FV-101';
-    const v2 = tags.filter((x) => x.startsWith('FV-'))[1] ?? 'FV-102';
-    const v3 = tags.filter((x) => x.startsWith('FV-'))[2] ?? 'FV-103';
-    const vOut = tags.filter((x) => x.startsWith('FV-')).at(-1) ?? 'FV-104';
-    const tk = tags.find((x) => x.startsWith('TK-')) ?? 'TK-101';
-    const wt = tags.find((x) => x.startsWith('WT-')) ?? 'WT-101';
-    const lsh = tags.find((x) => x.startsWith('LSH-')) ?? 'LSH-101';
-    const lsl = tags.find((x) => x.startsWith('LSL-')) ?? 'LSL-101';
-    const mot = tags.find((x) => x.startsWith('M-') || x.startsWith('SC-')) ?? 'M-101';
-    const cv = tags.find((x) => x.startsWith('CV-') || x.startsWith('PK-')) ?? 'CV-101';
-
-    return `
-      <svg class="asm-pid-svg" viewBox="0 0 620 220" role="img" aria-label="P&ID ISA-5.1 Live Schematic">
-        <!-- Piping lines -->
-        <path d="M95 44 H250 V74 M95 88 H230 V74 M95 132 H270 V74" stroke="${valveColor}" stroke-width="2" fill="none" stroke-dasharray="${!isFault && simState.stepIdx === 1 ? '5 3' : 'none'}"/>
-        <path d="M300 154 V188 H495" stroke="${outColor}" stroke-width="2.2" fill="none"/>
-        <!-- Feed Valves -->
-        <g font-family="Geist Mono, monospace" font-size="10" fill="#f5f5f5">
-          <rect x="32" y="30" width="62" height="26" rx="5" fill="#121417" stroke="${valveColor}" stroke-width="1.5"/>
-          <text x="63" y="47" text-anchor="middle">${esc(v1)}</text>
-          <rect x="32" y="74" width="62" height="26" rx="5" fill="#121417" stroke="${valveColor}" stroke-width="1.5"/>
-          <text x="63" y="91" text-anchor="middle">${esc(v2)}</text>
-          <rect x="32" y="118" width="62" height="26" rx="5" fill="#121417" stroke="${valveColor}" stroke-width="1.5"/>
-          <text x="63" y="135" text-anchor="middle">${esc(v3)}</text>
-        </g>
-        <!-- Main Mixing Vessel / Hopper -->
-        <rect x="218" y="72" width="164" height="82" rx="10" fill="#14181f" stroke="#636b78" stroke-width="1.8"/>
-        <rect x="222" y="${fillY.toFixed(1)}" width="156" height="${fillH.toFixed(1)}" rx="6" fill="${simState.faultLsh ? 'rgb(255 107 107 / 0.35)' : 'rgb(241 243 238 / 0.14)'}"/>
-        <text x="300" y="112" text-anchor="middle" font-family="Geist Mono, monospace" font-size="13" font-weight="700" fill="#f5f5f5">${esc(tk)}</text>
-        <text x="300" y="128" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#d4d8df">${esc(wt)}: ${simState.weightKg.toFixed(1)} kg</text>
-        <!-- Top Agitator / Conveying Motor -->
-        <circle cx="300" cy="36" r="18" fill="#121417" stroke="${motorColor}" stroke-width="1.8"/>
-        <line x1="300" y1="54" x2="300" y2="138" stroke="${motorColor}" stroke-width="1.8"/>
-        <text x="300" y="40" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9.5" font-weight="700" fill="${motorColor}">${esc(mot)}</text>
-        <!-- Level Switches LSH & LSL -->
-        <rect x="404" y="74" width="76" height="24" rx="12" fill="#121417" stroke="${simState.faultLsh ? '#ff6b6b' : '#4a515d'}" stroke-width="1.5"/>
-        <text x="442" y="90" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9.5" fill="${simState.faultLsh ? '#ff6b6b' : '#f5f5f5'}">${esc(lsh)} ${simState.faultLsh ? 'TRIP' : 'OK'}</text>
-        <rect x="404" y="128" width="76" height="24" rx="12" fill="#121417" stroke="#4a515d" stroke-width="1.4"/>
-        <text x="442" y="144" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9.5" fill="#bdbdbd">${esc(lsl)}</text>
-        <!-- Bottom Discharge Valve & Takeaway Conveyor -->
-        <rect x="334" y="174" width="66" height="26" rx="5" fill="#121417" stroke="${outColor}" stroke-width="1.5"/>
-        <text x="367" y="191" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#f5f5f5">${esc(vOut)}</text>
-        <rect x="495" y="172" width="96" height="30" rx="6" fill="#121417" stroke="#4a515d" stroke-width="1.5"/>
-        <text x="543" y="191" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#d4d8df">${esc(cv)}</text>
-      </svg>`;
+  function getPlantSequenceSteps(dag, docs, aiSpec) {
+    if (Array.isArray(aiSpec?.plcSequenceSteps) && aiSpec.plcSequenceSteps.length > 0) {
+      return aiSpec.plcSequenceSteps.map((st) => ({
+        code: `${String(st.stepNumber).padStart(2, '0')} · ${st.label}`,
+        activeTags: [...(st.openValves || []), ...(st.startMotors || [])],
+      }));
+    }
+    const valves = dag.nodes.filter((n) => n.prefix === 'FV').map((n) => n.tag);
+    const drives = dag.nodes.filter((n) => n.prefix === 'M' || n.prefix === 'P' || n.prefix === 'SC').map((n) => n.tag);
+    const downstream = dag.nodes.filter((n) => n.prefix === 'CV' || n.prefix === 'PK').map((n) => n.tag);
+    const vessels = dag.nodes.filter((n) => n.prefix === 'TK' || n.prefix === 'SL').map((n) => n.tag);
+    const narrative = docs?.controlNarrative || [];
+    const fallbackTags = [
+      [],
+      [...valves.slice(0, Math.max(1, valves.length - 1)), ...vessels.slice(0, 2)],
+      [...drives, ...vessels.slice(0, 1)],
+      [...(valves.length > 1 ? [valves.at(-1)] : []), ...downstream],
+    ];
+    if (narrative.length) {
+      return narrative.map((s, idx) => ({
+        code: s.step,
+        activeTags: fallbackTags[idx % fallbackTags.length] || [],
+      }));
+    }
+    return [
+      { code: '00 · IDLE', activeTags: [] },
+      { code: '10 · FEED', activeTags: fallbackTags[1] },
+      { code: '20 · PROCESS', activeTags: fallbackTags[2] },
+      { code: '30 · DISCHARGE', activeTags: fallbackTags[3] },
+    ];
   }
 
+  function getPlantFaultTargets(dag) {
+    const sensorNode =
+      dag.nodes.find((n) => n.prefix === 'LSH') ??
+      dag.nodes.find((n) => n.category === 'safety_switch') ??
+      dag.nodes.find((n) => n.category === 'sensor') ??
+      null;
+    const driveNode =
+      dag.nodes.find((n) => n.prefix === 'M' || n.prefix === 'P' || n.prefix === 'SC' || n.prefix === 'CV') ??
+      dag.nodes.find((n) => n.category === 'actuator') ??
+      null;
+    return { sensorNode, driveNode };
+  }
+
+  function getLiveDiagramSignals(dag, steps) {
+    const { sensorNode, driveNode } = getPlantFaultTargets(dag);
+    const faultTags = [];
+    if (simState.faultSensor && sensorNode) faultTags.push(sensorNode.tag);
+    if (simState.faultDrive && driveNode) faultTags.push(driveNode.tag);
+    const isFault = faultTags.length > 0;
+    const safeIdx = steps.length ? simState.stepIdx % steps.length : 0;
+    const step = steps[safeIdx] ?? { code: '00 · IDLE', activeTags: [] };
+    const stateText = simState.faultSensor
+      ? `HOLD · TRIP (${sensorNode?.tag ?? 'LSH'})`
+      : simState.faultDrive
+        ? `HOLD · FAULT (${driveNode?.tag ?? 'DRIVE'})`
+        : step.code;
+    return {
+      isFault,
+      faultTags,
+      activeTags: isFault ? [] : step.activeTags,
+      stateText,
+      sensorNode,
+      driveNode,
+    };
+  }
+
+  function renderTagInspector(dag, layout, tag) {
+    if (!tag) {
+      return `
+        <div class="asm-inspector" id="asm-tag-inspector">
+          <p class="asm-inspector-hint">${T('diagramHint')}</p>
+        </div>`;
+    }
+    const node = layout.nodes.find((n) => n.tag === tag);
+    if (!node) return '';
+    const ios = dag.ioSchedule.filter((io) => io.isaTag === tag);
+    const chipList = (tags) =>
+      tags.length
+        ? tags.map((tg) => `<button type="button" class="asm-tag-btn" data-select-tag="${esc(tg)}" aria-pressed="false">${esc(tg)}</button>`).join('')
+        : `<span>${T('inspectorNone')}</span>`;
+    return `
+      <div class="asm-inspector is-active" id="asm-tag-inspector">
+        <div class="asm-inspector-head">
+          <div class="asm-inspector-title">
+            <span class="asm-badge ok">${esc(node.tag)}</span>
+            <b>${esc(node.isaName)}</b>
+            <span class="asm-badge">${esc(node.plcBlock)}</span>
+          </div>
+          <button type="button" class="asm-pill" id="asm-clear-tag">${T('inspectorClear')}</button>
+        </div>
+        <div class="asm-inspector-meta">
+          <span>${esc(node.description)}</span>
+          <span><b>Fail-Safe:</b> ${esc(node.failSafe)}</span>
+        </div>
+        <div class="asm-inspector-links">
+          <span>${T('inspectorUpstream')}:</span> ${chipList(node.upstream)}
+          <span>· ${T('inspectorDownstream')}:</span> ${chipList(node.downstream)}
+        </div>
+        ${
+          ios.length
+            ? `<div class="asm-inspector-links">
+                <span>${T('inspectorIoLabel')}:</span>
+                ${ios.map((io) => `<span class="asm-badge">${esc(io.ioType)} ${esc(io.address)} · ${esc(io.plcTag)}</span>`).join('')}
+              </div>`
+            : ''
+        }
+      </div>`;
+  }
+
+  function applySvgLiveState(svgEl, { activeTags = [], faultTags = [] } = {}) {
+    if (!svgEl) return;
+    const activeSet = new Set(activeTags);
+    const faultSet = new Set(faultTags);
+    const uid = svgEl.classList.contains('asm-pid-svg--compact') ? 'c' : 'f';
+    for (const nodeEl of svgEl.querySelectorAll('.asm-svg-node')) {
+      const tg = nodeEl.dataset.tag;
+      nodeEl.classList.toggle('is-active', activeSet.has(tg));
+      nodeEl.classList.toggle('is-fault', faultSet.has(tg));
+    }
+    for (const edgeEl of svgEl.querySelectorAll('.asm-svg-edge')) {
+      const from = edgeEl.dataset.from;
+      const to = edgeEl.dataset.to;
+      const isSelected = edgeEl.classList.contains('is-selected');
+      const isFault = faultSet.has(from) || faultSet.has(to);
+      const isActive = activeSet.has(from) || activeSet.has(to);
+      edgeEl.classList.toggle('is-fault', isFault);
+      edgeEl.classList.toggle('is-active', !isFault && isActive);
+      const marker = isFault
+        ? `url(#pid-arrow-fault-${uid})`
+        : isSelected || isActive
+          ? `url(#pid-arrow-signal-${uid})`
+          : `url(#pid-arrow-${uid})`;
+      edgeEl.setAttribute('marker-end', marker);
+    }
+  }
+
+  function renderPdfPageButtons(pageCount, activePage, disabled = false) {
+    if (pageCount <= 1) return '';
+    const maxShown = Math.min(pageCount, 8);
+    const btns = [];
+    for (let p = 1; p <= maxShown; p++) {
+      btns.push(
+        `<button type="button" class="asm-page-btn" data-pdf-page="${p}" ${p === activePage ? 'aria-current="page"' : ''} ${disabled ? 'disabled' : ''}>${p}</button>`,
+      );
+    }
+    return `
+      <div class="asm-pdf-pages">
+        <span class="asm-pdf-pages-label">${T('pdfPageLabel')} (${activePage}/${pageCount})</span>
+        ${btns.join('')}
+      </div>`;
+  }
+
+  const analyzeUploadedFile = async (file, { pdfPage = 1, forceVision = false } = {}) => {
+    if (!file || uploadStageKey) return;
+    uploadErrorKey = null;
+    const isPdf = /\.pdf$/i.test(file.name);
+    const isImage = /\.(png|jpe?g|webp)$/i.test(file.name);
+    if (isPdf) lastPdfFile = file;
+    else {
+      lastPdfFile = null;
+      pdfPageCount = 1;
+      pdfPageNumber = 1;
+    }
+    const stageMap = {
+      vision_prepare: 'stagePreparing',
+      parse_local: 'stagePreparing',
+      pdf_rasterize: 'stagePdfRasterize',
+      vision_analyze: 'stageVision',
+      text_enrich: 'stageEnrich',
+    };
+    uploadStageKey = forceVision ? 'stagePdfRasterize' : 'stagePreparing';
+    render();
+    try {
+      const extracted = await extractBlueprintFromUpload(file, {
+        apiEndpoint: pidAnalyzeEndpoint(),
+        lang: lang(),
+        processGoal: userGoal,
+        pdfPage,
+        forceVision,
+        renderPdfToImage: lazyRenderPdfToImage,
+        onStage: (stage) => {
+          const nextKey = stageMap[stage] ?? 'stagePreparing';
+          if (uploadStageKey !== nextKey) {
+            uploadStageKey = nextKey;
+            render();
+          }
+        },
+      });
+      uploadStageKey = null;
+      if (isPdf && extracted.pageCount) {
+        pdfPageCount = extracted.pageCount;
+        pdfPageNumber = extracted.pageNumber || pdfPage;
+      }
+      if (!extracted.ok) {
+        if (extracted.errorCode === 'api_not_configured') {
+          uploadErrorKey = 'dropErrApiNotConfigured';
+        } else if (extracted.errorCode === 'empty_pdf') {
+          uploadErrorKey = 'dropErrEmptyPdf';
+        } else if (extracted.errorCode === 'empty_dxf') {
+          uploadErrorKey = 'dropErrEmptyDxf';
+        } else {
+          uploadErrorKey = isImage || isPdf ? 'dropErrVisionFailed' : 'dropErrEmptyDxf';
+        }
+        render();
+        return;
+      }
+      clearPreviewUrl();
+      sampleId = file.name;
+      dxfText = extracted.dxfText;
+      activeAiSpec = extracted.aiSpec || null;
+      activeAiUsage = extracted.usage || null;
+      previewImageUrl = extracted.previewImageUrl || null;
+      selectedTag = null;
+      simState.stepIdx = 0;
+      simState.faultSensor = false;
+      simState.faultDrive = false;
+      processGoal = userGoal.trim()
+        ? userGoal
+        : extracted.processGoal || `Automated ISA-5.1 / ISA-88 engineering specification for ${file.name}`;
+      pidStep = 'result';
+      render();
+    } catch {
+      uploadStageKey = null;
+      uploadErrorKey = isImage || isPdf ? 'dropErrVisionFailed' : 'dropErrEmptyDxf';
+      render();
+    }
+  };
+
   function render() {
+    contentEl.className = mode === 'pid' ? 'asm-simple-wrap' : 'asm-grid';
     if (mode === 'pid') {
+      if (pidStep === 'pick') {
+        contentEl.innerHTML = `
+          <section class="asm-drop-card">
+            <p class="asm-drop-kicker">${T('dropKicker')}</p>
+            <h2>${T('dropTitle')}</h2>
+            <p class="asm-drop-lead">${T('dropLead')}</p>
+
+            <label class="asm-dropzone" id="asm-dropzone" ${uploadStageKey ? 'aria-busy="true"' : ''}>
+              <input type="file" id="asm-dxf-file" class="asm-sr-input" accept=".dxf,.pdf,.png,.jpg,.jpeg,.webp" ${uploadStageKey ? 'disabled' : ''} />
+              <strong>${T('dropBoxTitle')}</strong>
+              <span>${T('dropBoxSub')}</span>
+            </label>
+            ${uploadStageKey ? `<p class="asm-upload-status" role="status" aria-live="polite">${T(uploadStageKey)}</p>` : ''}
+            ${uploadErrorKey ? `<p class="asm-upload-error" role="alert">${T(uploadErrorKey)}</p>` : ''}
+            ${
+              uploadErrorKey && lastPdfFile && pdfPageCount > 1
+                ? `<div class="asm-row" style="justify-content:center">
+                    <span class="asm-inspector-hint">${T('pdfTryAnotherPage')}</span>
+                    ${renderPdfPageButtons(pdfPageCount, pdfPageNumber, Boolean(uploadStageKey))}
+                  </div>`
+                : ''
+            }
+
+            <div class="asm-field" style="text-align:left">
+              <label class="asm-label" for="asm-goal-input">${T('pidGoalLabel')}</label>
+              <input
+                type="text"
+                id="asm-goal-input"
+                class="asm-input"
+                value="${esc(userGoal)}"
+                ${A({ placeholder: 'dropGoalPlaceholder' })}
+              />
+            </div>
+
+            <div class="asm-samples-box">
+              <p>${T('dropSamplesLabel')}</p>
+              <div class="asm-samples-row">
+                ${Object.values(PID_SAMPLE_DXFS)
+                  .map(
+                    (s) =>
+                      `<button type="button" class="asm-pill" data-sample-pick="${esc(s.id)}">${esc(s.title[lang()] ?? s.title.es)}</button>`,
+                  )
+                  .join('')}
+              </div>
+            </div>
+          </section>`;
+
+        const goalIn = contentEl.querySelector('#asm-goal-input');
+        if (goalIn) {
+          goalIn.oninput = () => {
+            userGoal = goalIn.value;
+          };
+        }
+
+        const fileIn = contentEl.querySelector('#asm-dxf-file');
+        if (fileIn) {
+          fileIn.onchange = () => analyzeUploadedFile(fileIn.files?.[0]);
+        }
+
+        const dropzone = contentEl.querySelector('#asm-dropzone');
+        if (dropzone) {
+          dropzone.ondragover = (e) => {
+            e.preventDefault();
+            dropzone.classList.add('dragging');
+          };
+          dropzone.ondragleave = () => dropzone.classList.remove('dragging');
+          dropzone.ondrop = (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragging');
+            analyzeUploadedFile(e.dataTransfer?.files?.[0]);
+          };
+        }
+
+        for (const pBtn of contentEl.querySelectorAll('[data-pdf-page]')) {
+          pBtn.onclick = () => {
+            const targetPage = Number(pBtn.dataset.pdfPage) || 1;
+            if (lastPdfFile && targetPage !== pdfPageNumber) {
+              analyzeUploadedFile(lastPdfFile, { pdfPage: targetPage, forceVision: true });
+            }
+          };
+        }
+
+        for (const sBtn of contentEl.querySelectorAll('[data-sample-pick]')) {
+          sBtn.onclick = () => {
+            clearPreviewUrl();
+            lastPdfFile = null;
+            pdfPageCount = 1;
+            pdfPageNumber = 1;
+            selectedTag = null;
+            simState.stepIdx = 0;
+            simState.faultSensor = false;
+            simState.faultDrive = false;
+            uploadErrorKey = null;
+            uploadStageKey = null;
+            activeAiSpec = null;
+            activeAiUsage = null;
+            sampleId = sBtn.dataset.samplePick;
+            dxfText = PID_SAMPLE_DXFS[sampleId].dxf;
+            processGoal = PID_SAMPLE_DXFS[sampleId].processGoal[lang()] ?? PID_SAMPLE_DXFS[sampleId].processGoal.es;
+            pidStep = 'result';
+            render();
+          };
+        }
+        return;
+      }
+
+      // Step 2: Executive Engineering Document + Collapsible Technical Details
       const dag = parseDxfPid(dxfText, { fileName: sampleId, processGoal });
-      const docs = generateIsaEngineeringDocs(dag, { lang: lang() });
+      currentDag = dag;
+      const docs = generateIsaEngineeringDocs(dag, { lang: lang(), aiSpec: activeAiSpec });
       const pid3d = generatePidMujocoXml(dag);
-      const plc = generatePlcFlatFile(dag);
-      const stateNames = ['00 · IDLE', '10 · DOSING', '20 · MIXING', '30 · DISCHARGE'];
-      const stateText = simState.faultLsh
-        ? 'HOLD · ALM_OVERFILL (CE-01)'
-        : simState.faultMotor
-          ? 'HOLD · MOTOR_OL_FAULT (CE-02)'
-          : stateNames[simState.stepIdx];
+      const plc = generatePlcFlatFile(dag, { aiSpec: activeAiSpec });
+      const diagramLayout = buildPidDiagramLayout(dag);
+      if (selectedTag && !dag.nodes.some((n) => n.tag === selectedTag)) {
+        selectedTag = null;
+      }
+      currentSteps = getPlantSequenceSteps(dag, docs, activeAiSpec);
+      const liveSig = getLiveDiagramSignals(dag, currentSteps);
+      const usageSummary = activeAiUsage
+        ? `${activeAiUsage.model} · ${activeAiUsage.cached ? t('aiUsageCached') : '1 call'} · ${activeAiUsage.totalTokens.toLocaleString('en-US')} tok · $${Number(activeAiUsage.costUsd || 0).toFixed(4)} · ${(Number(activeAiUsage.latencyMs || 0) / 1000).toFixed(1)}s`
+        : '';
 
       contentEl.innerHTML = `
-        <div class="asm-col">
-          <section class="asm-win">
-            <div class="asm-bar"><span>${T('pidSourceBar')}</span><b>${dag.nodes.length} TAGS · ${dag.ioSummary.totalIoPoints} I/O</b></div>
-            <div class="asm-body">
-              <div class="asm-row">
-                <select id="asm-sample-select" class="asm-select" style="flex:1">
-                  ${Object.values(PID_SAMPLE_DXFS)
+        <div class="asm-doc-header">
+          <div class="asm-row">
+            <button type="button" class="asm-pill" id="asm-back-pick">${T('changeFileBtn')}</button>
+            <span class="asm-badge ok">${esc(dag.fileName)}</span>
+            <span class="asm-badge ok">${T('pidVerifiedBadge')} (${dag.nodes.length})</span>
+            <span class="asm-badge">PLC I/O: ${dag.ioSummary.totalIoPoints} (DI:${dag.ioSummary.DI} · DO:${dag.ioSummary.DO} · AI:${dag.ioSummary.AI})</span>
+            ${lastPdfFile && pdfPageCount > 1 ? renderPdfPageButtons(pdfPageCount, pdfPageNumber, Boolean(uploadStageKey)) : ''}
+          </div>
+          <div class="asm-row">
+            <button type="button" class="asm-pill signal" id="asm-dl-fds">${T('dlFdsBtn')}</button>
+            <button type="button" class="asm-pill" id="asm-dl-csv">${T('dlCsvBtn')}</button>
+            <button type="button" class="asm-pill" id="asm-dl-dxf">${T('dlDxfBtn')}</button>
+            <button type="button" class="asm-pill" id="asm-print-pdf">${T('printPdfBtn')}</button>
+            <button type="button" class="asm-pill" id="asm-copy-fds">${T('copyBtn')}</button>
+            <a class="asm-pill signal" href="/simulations/factory_cell">${T('pidOpen3dSim')}</a>
+          </div>
+        </div>
+        ${uploadStageKey ? `<p class="asm-upload-status" role="status" aria-live="polite">${T(uploadStageKey)}</p>` : ''}
+        ${uploadErrorKey ? `<p class="asm-upload-error" role="alert">${T(uploadErrorKey)}</p>` : ''}
+
+        <section class="asm-win" id="asm-hero-schematic">
+          <div class="asm-bar"><span>${T('heroDiagramBar')}</span><b>${esc(dag.projectId)}</b></div>
+          <div class="asm-body">
+            <div class="asm-pid-stage asm-pid-stage--hero">
+              <div class="asm-pid-hud">
+                <div class="asm-hud-card">
+                  <span>${T('pidStepLabel')}</span>
+                  <b id="asm-hud-state" class="${liveSig.isFault ? 'trip' : 'ok'}">${esc(liveSig.stateText)}</b>
+                </div>
+                <div class="asm-hud-card">
+                  <span>${T('hudActiveLabel')}</span>
+                  <b id="asm-hud-active">${liveSig.activeTags.length} / ${dag.nodes.length}</b>
+                </div>
+                <div class="asm-hud-card">
+                  <span>${T('hudTopologyLabel')}</span>
+                  <b id="asm-hud-topo">${
+                    dag.edges.some((e) => e.layer === 'PID_INFERRED_TOPO')
+                      ? T('hudTopologyInferred', { tags: dag.nodes.length })
+                      : T('hudTopologyRead', { tags: dag.nodes.length, lines: dag.edges.length })
+                  }</b>
+                </div>
+              </div>
+              <div id="asm-svg-holder">${renderPidSchematicSvg(dag, {
+                selectedTag,
+                activeTags: liveSig.activeTags,
+                faultTags: liveSig.faultTags,
+                ariaLabel: t('svgPidAria'),
+                compact: false,
+              })}</div>
+              ${renderTagInspector(dag, diagramLayout, selectedTag)}
+              <div class="asm-row asm-no-print">
+                <button type="button" class="asm-pill" id="asm-fault-lsh">${T('pidFaultSensorBtn')}${liveSig.sensorNode ? ` (${esc(liveSig.sensorNode.tag)})` : ''}</button>
+                <button type="button" class="asm-pill" id="asm-fault-motor">${T('pidFaultDriveBtn')}${liveSig.driveNode ? ` (${esc(liveSig.driveNode.tag)})` : ''}</button>
+                <button type="button" class="asm-pill" id="asm-fault-reset">${T('pidFaultReset')}</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="asm-win">
+          <div class="asm-bar"><span>${T('docReadyBar')}</span><b>${esc(dag.projectId)}</b></div>
+          <div class="asm-body">
+            ${
+              previewImageUrl
+                ? `<h3 class="asm-sec-title">${T('secSourcePreview')}</h3>
+                   <img class="asm-preview-img" src="${esc(previewImageUrl)}" alt="${esc(t('secSourcePreview'))}: ${esc(dag.fileName)}" />`
+                : ''
+            }
+            <h3 class="asm-sec-title">${T('secOverview')}</h3>
+            <p class="asm-doc-objective">${esc(dag.processGoal)}</p>
+
+            <h3 class="asm-sec-title">${T('secEquip')} (${dag.nodes.length})</h3>
+            <div class="asm-table-wrap">
+              <table class="asm-table">
+                <thead>
+                  <tr>
+                    <th>${T('colTag')}</th>
+                    <th>${T('colCat')}</th>
+                    <th>${T('colFunc')}</th>
+                    <th>${T('colBlock')}</th>
+                    <th>${T('colFailSafe')}</th>
+                    <th>${T('colDesc')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${dag.nodes
                     .map(
-                      (s) =>
-                        `<option value="${esc(s.id)}" ${s.id === sampleId ? 'selected' : ''}>${esc(s.title[lang()] ?? s.title.es)}</option>`,
+                      (n) =>
+                        `<tr class="${selectedTag === n.tag ? 'is-selected' : ''}" data-equip-tag="${esc(n.tag)}"><td><button type="button" class="asm-tag-btn" data-jump-tag="${esc(n.tag)}" aria-pressed="${selectedTag === n.tag}">${esc(n.tag)}</button></td><td>${esc(n.category)}</td><td>${esc(n.isaName)}</td><td><code>${esc(n.plcBlock)}</code></td><td>${esc(n.failSafe)}</td><td>${esc(n.description)}</td></tr>`,
                     )
                     .join('')}
-                </select>
-                <label class="asm-pill" style="cursor:pointer">
-                  <span>${T('pidUploadBtn')}</span>
-                  <input type="file" id="asm-dxf-file" accept=".dxf,.txt" hidden />
-                </label>
-                <a class="asm-pill signal" href="#/simulations/factory_cell">${T('pidOpen3dSim')}</a>
-              </div>
-
-              <div class="asm-pid-stage">
-                <div class="asm-pid-hud">
-                  <div class="asm-hud-card">
-                    <span>${T('pidStepLabel')}</span>
-                    <b id="asm-hud-state" class="${simState.faultLsh || simState.faultMotor ? 'trip' : 'ok'}">${esc(stateText)}</b>
-                  </div>
-                  <div class="asm-hud-card">
-                    <span>${T('pidScaleLabel')}</span>
-                    <b id="asm-hud-weight">${simState.weightKg.toFixed(1)} kg</b>
-                  </div>
-                  <div class="asm-hud-card">
-                    <span>${T('pidBatchCount')}</span>
-                    <b id="asm-hud-batches">${simState.batches}</b>
-                  </div>
-                </div>
-                <div id="asm-svg-holder">${renderPidFlowSvg(dag)}</div>
-                <div class="asm-row">
-                  <button type="button" class="asm-pill" id="asm-fault-lsh">${T('pidFaultLsh')}</button>
-                  <button type="button" class="asm-pill" id="asm-fault-motor">${T('pidFaultMotor')}</button>
-                  <button type="button" class="asm-pill" id="asm-fault-reset">${T('pidFaultReset')}</button>
-                </div>
-              </div>
-
-              <div class="asm-badges">
-                <span class="asm-badge ok">${T('pidVerifiedBadge')}</span>
-                <span class="asm-badge">DI: ${dag.ioSummary.DI}</span>
-                <span class="asm-badge">DO: ${dag.ioSummary.DO}</span>
-                <span class="asm-badge">AI (4-20 mA): ${dag.ioSummary.AI}</span>
-                <span class="asm-badge">Pipes: ${dag.edges.length}</span>
-              </div>
+                </tbody>
+              </table>
             </div>
-          </section>
-        </div>
 
-        <div class="asm-col">
-          <section class="asm-win">
-            <div class="asm-bar"><span>${T('pidOutBar')}</span><b>${esc(dag.projectId)}</b></div>
-            <div class="asm-tabs" role="tablist">
-              <button type="button" class="asm-tab" data-ptab="p1" aria-selected="${pidTab === 'p1'}">${T('tabP1')}</button>
-              <button type="button" class="asm-tab" data-ptab="p1io" aria-selected="${pidTab === 'p1io'}">${T('tabP1Io')} (${dag.ioSummary.totalIoPoints})</button>
-              <button type="button" class="asm-tab" data-ptab="p3" aria-selected="${pidTab === 'p3'}">${T('tabP3')}</button>
-              <button type="button" class="asm-tab" data-ptab="p2" aria-selected="${pidTab === 'p2'}">${T('tabP2')}</button>
+            <h3 class="asm-sec-title">${T('secNarrative')}</h3>
+            <ul class="asm-narrative-list">
+              ${docs.controlNarrative.map((s) => `<li><b>${esc(s.step)} — ${esc(s.title)}</b><p>${esc(s.logic)}</p></li>`).join('')}
+            </ul>
+
+            <h3 class="asm-sec-title">${T('secMatrix')}</h3>
+            <div class="asm-table-wrap">
+              <table class="asm-table">
+                <thead><tr><th>ID</th><th>${T('colTag')}</th><th>${T('colCause')}</th><th>${T('colEffect')}</th><th>${T('colSev')}</th></tr></thead>
+                <tbody>
+                  ${docs.causeEffectMatrix
+                    .map(
+                      (ce) =>
+                        `<tr><td><code>${esc(ce.id)}</code></td><td><code>${esc(ce.causeTag)}</code></td><td>${esc(ce.causeCondition)}</td><td>${esc(ce.effects)}</td><td><code>${esc(ce.severity)}</code></td></tr>`,
+                    )
+                    .join('')}
+                </tbody>
+              </table>
             </div>
-            <div class="asm-body">
-              ${
-                pidTab === 'p1'
-                  ? `
-                <div class="asm-row" style="justify-content:space-between">
-                  <button type="button" class="asm-pill signal" id="asm-dl-fds">${T('dlFdsBtn')}</button>
-                  <button type="button" class="asm-pill" id="asm-copy-fds">${T('copyBtn')}</button>
-                </div>
-                <h3 class="asm-sec-title">${T('secMatrix')}</h3>
-                <div class="asm-table-wrap">
-                  <table class="asm-table">
-                    <thead><tr><th>ID</th><th>${T('colTag')}</th><th>${T('colCause')}</th><th>${T('colEffect')}</th><th>${T('colSev')}</th></tr></thead>
-                    <tbody>
-                      ${docs.causeEffectMatrix
-                        .map(
-                          (ce) =>
-                            `<tr><td><code>${esc(ce.id)}</code></td><td><code>${esc(ce.causeTag)}</code></td><td>${esc(ce.causeCondition)}</td><td>${esc(ce.effects)}</td><td><code>${esc(ce.severity)}</code></td></tr>`,
-                        )
-                        .join('')}
-                    </tbody>
-                  </table>
-                </div>
-                <h3 class="asm-sec-title">${T('secNarrative')}</h3>
-                <ul class="asm-narrative-list">
-                  ${docs.controlNarrative.map((s) => `<li><b>${esc(s.step)} — ${esc(s.title)}</b><p>${esc(s.logic)}</p></li>`).join('')}
-                </ul>`
-                  : pidTab === 'p1io'
-                    ? `
-                <div class="asm-row" style="justify-content:space-between">
-                  <button type="button" class="asm-pill signal" id="asm-dl-fds">${T('dlFdsBtn')}</button>
-                  <button type="button" class="asm-pill" id="asm-copy-fds">${T('copyBtn')}</button>
-                </div>
+          </div>
+        </section>
+
+        <details class="asm-tech-drawer" id="asm-tech-details" ${techOpen ? 'open' : ''}>
+          <summary>
+            <span>${T('techDrawerTitle')}</span>
+            <span class="asm-chevron" aria-hidden="true">▾</span>
+          </summary>
+          ${
+            activeAiUsage
+              ? `<div class="asm-usage-bar"><span>${T('aiTelemetryBadge')}</span><b>${esc(usageSummary)}</b></div>`
+              : ''
+          }
+          <div class="asm-tabs" role="tablist" ${A({ 'aria-label': 'techTabsAria' })}>
+            <button type="button" class="asm-tab" role="tab" data-ptab="p1io" aria-selected="${pidTab === 'p1io'}">${T('tabP1Io')} (${dag.ioSummary.totalIoPoints})</button>
+            <button type="button" class="asm-tab" role="tab" data-ptab="p3" aria-selected="${pidTab === 'p3'}">${T('tabP3')}</button>
+            <button type="button" class="asm-tab" role="tab" data-ptab="p2" aria-selected="${pidTab === 'p2'}">${T('tabP2')}</button>
+          </div>
+          <div class="asm-body">
+            ${
+              pidTab === 'p1io'
+                ? `
+              <div class="asm-row" style="justify-content:space-between">
                 <h3 class="asm-sec-title">${T('secIo')}</h3>
-                <div class="asm-table-wrap">
-                  <table class="asm-table">
-                    <thead><tr><th>${T('colPlcTag')}</th><th>${T('colTag')}</th><th>${T('colIoType')}</th><th>${T('colAddr')}</th><th>${T('colSignal')}</th></tr></thead>
-                    <tbody>
-                      ${dag.ioSchedule
-                        .map(
-                          (io) =>
-                            `<tr><td><code>${esc(io.plcTag)}</code></td><td><code>${esc(io.isaTag)}</code></td><td><b>${esc(io.ioType)}</b></td><td><code>${esc(io.address)}</code></td><td>${esc(io.signal)}</td></tr>`,
-                        )
-                        .join('')}
-                    </tbody>
-                  </table>
-                </div>`
-                    : pidTab === 'p2'
-                      ? `
-                <div class="asm-row" style="justify-content:space-between">
-                  <button type="button" class="asm-pill signal" id="asm-dl-pid-xml">${T('dlXmlBtn')}</button>
-                  <a class="asm-pill signal" href="#/simulations/factory_cell">${T('pidOpen3dSim')}</a>
+                <button type="button" class="asm-pill signal" id="asm-dl-csv-inner">${T('dlCsvBtn')}</button>
+              </div>
+              <div class="asm-table-wrap">
+                <table class="asm-table">
+                  <thead><tr><th>${T('colPlcTag')}</th><th>${T('colTag')}</th><th>${T('colIoType')}</th><th>${T('colAddr')}</th><th>${T('colSignal')}</th><th>${T('colBlock')}</th></tr></thead>
+                  <tbody>
+                    ${dag.ioSchedule
+                      .map(
+                        (io) =>
+                          `<tr class="${selectedTag === io.isaTag ? 'is-selected' : ''}" data-io-tag="${esc(io.isaTag)}"><td><code>${esc(io.plcTag)}</code></td><td><button type="button" class="asm-tag-btn" data-select-tag="${esc(io.isaTag)}" aria-pressed="${selectedTag === io.isaTag}">${esc(io.isaTag)}</button></td><td><b>${esc(io.ioType)}</b></td><td><code>${esc(io.address)}</code></td><td>${esc(io.signal)}</td><td><code>${esc(io.plcBlock)}</code></td></tr>`,
+                      )
+                      .join('')}
+                  </tbody>
+                </table>
+              </div>`
+                : pidTab === 'p3'
+                  ? `
+              <div class="asm-row" style="justify-content:space-between">
+                <div class="asm-row" role="tablist" ${A({ 'aria-label': 'plcDialectAria' })}>
+                  <button type="button" class="asm-tab" role="tab" data-dialect="scl" aria-selected="${plcDialect === 'scl'}">${T('plcSclTab')}</button>
+                  <button type="button" class="asm-tab" role="tab" data-dialect="l5k" aria-selected="${plcDialect === 'l5k'}">${T('plcL5kTab')}</button>
                 </div>
-                <pre class="asm-code"><code>${esc(pid3d.sceneXml)}</code></pre>`
-                      : `
-                <div class="asm-row" style="justify-content:space-between">
-                  <div class="asm-row">
-                    <button type="button" class="asm-tab" data-dialect="scl" aria-selected="${plcDialect === 'scl'}">${T('plcSclTab')}</button>
-                    <button type="button" class="asm-tab" data-dialect="l5k" aria-selected="${plcDialect === 'l5k'}">${T('plcL5kTab')}</button>
-                  </div>
-                  <div class="asm-row">
-                    <button type="button" class="asm-pill signal" id="asm-dl-scl">${T('dlSclBtn')}</button>
-                    <button type="button" class="asm-pill" id="asm-dl-l5k">${T('dlL5kBtn')}</button>
-                  </div>
+                <div class="asm-row">
+                  <button type="button" class="asm-pill signal" id="asm-dl-scl">${T('dlSclBtn')}</button>
+                  <button type="button" class="asm-pill" id="asm-dl-l5k">${T('dlL5kBtn')}</button>
                 </div>
-                <pre class="asm-code"><code>${esc(plcDialect === 'scl' ? plc.scl : plc.l5k)}</code></pre>`
-              }
-            </div>
-          </section>
-        </div>`;
+              </div>
+              <pre class="asm-code"><code>${esc(plcDialect === 'scl' ? plc.scl : plc.l5k)}</code></pre>`
+                  : `
+              <div class="asm-row" style="justify-content:space-between">
+                <button type="button" class="asm-pill signal" id="asm-dl-pid-xml">${T('dlXmlBtn')}</button>
+                <a class="asm-pill signal" href="/simulations/factory_cell">${T('pidOpen3dSim')}</a>
+              </div>
+              <pre class="asm-code"><code>${esc(pid3d.sceneXml)}</code></pre>`
+            }
+          </div>
+        </details>`;
 
-      const sel = contentEl.querySelector('#asm-sample-select');
-      if (sel) {
-        sel.onchange = () => {
-          sampleId = sel.value;
-          dxfText = PID_SAMPLE_DXFS[sampleId].dxf;
-          processGoal = PID_SAMPLE_DXFS[sampleId].processGoal[lang()] ?? PID_SAMPLE_DXFS[sampleId].processGoal.es;
+      detachViewport();
+      detachViewport = attachPidViewport(contentEl.querySelector('#asm-svg-holder'), pidView, {
+        focusTag: focusTagOnRender,
+        labels: {
+          zoomIn: t('vpZoomIn'),
+          zoomOut: t('vpZoomOut'),
+          fit: t('vpFit'),
+          fitShort: t('vpFitShort'),
+          fullscreen: t('vpFullscreen'),
+          hint: t('vpHint'),
+        },
+      });
+      focusTagOnRender = null;
+
+      const selectTag = (nextTag, { scrollToHero = false } = {}) => {
+        selectedTag = selectedTag === nextTag ? null : nextTag;
+        // Picked from a table or a link: bring it into view. Picked on the drawing: keep the camera.
+        if (selectedTag && scrollToHero) focusTagOnRender = selectedTag;
+        render();
+        if (selectedTag && scrollToHero) {
+          const hero = contentEl.querySelector('#asm-hero-schematic');
+          hero?.scrollIntoView({
+            block: 'start',
+            behavior: reducedMotionQuery?.matches ? 'auto' : 'smooth',
+          });
+        }
+      };
+
+      const backBtn = contentEl.querySelector('#asm-back-pick');
+      if (backBtn) {
+        backBtn.onclick = () => {
+          clearPreviewUrl();
+          lastPdfFile = null;
+          pdfPageCount = 1;
+          pdfPageNumber = 1;
+          selectedTag = null;
+          uploadErrorKey = null;
+          activeAiSpec = null;
+          activeAiUsage = null;
+          pidStep = 'pick';
           render();
         };
       }
-      const fileIn = contentEl.querySelector('#asm-dxf-file');
-      if (fileIn) {
-        fileIn.onchange = async () => {
-          const file = fileIn.files?.[0];
-          if (!file) return;
-          sampleId = file.name;
-          dxfText = await file.text();
-          processGoal = `Custom P&ID Blueprint (${file.name})`;
-          render();
+      for (const pBtn of contentEl.querySelectorAll('[data-pdf-page]')) {
+        pBtn.onclick = () => {
+          const targetPage = Number(pBtn.dataset.pdfPage) || 1;
+          if (lastPdfFile && targetPage !== pdfPageNumber && !uploadStageKey) {
+            analyzeUploadedFile(lastPdfFile, { pdfPage: targetPage, forceVision: true });
+          }
         };
       }
-      const goalIn = contentEl.querySelector('#asm-goal-input');
-      if (goalIn) {
-        goalIn.onchange = () => {
-          processGoal = goalIn.value;
-          render();
-        };
-      }
-      const reparseBtn = contentEl.querySelector('#asm-reparse-btn');
-      if (reparseBtn) {
-        reparseBtn.onclick = () => {
-          const rawEl = contentEl.querySelector('#asm-dxf-raw');
-          if (rawEl) dxfText = rawEl.value;
-          render();
+      const detailsEl = contentEl.querySelector('#asm-tech-details');
+      if (detailsEl) {
+        detailsEl.ontoggle = () => {
+          techOpen = detailsEl.open;
         };
       }
       for (const tabBtn of contentEl.querySelectorAll('[data-ptab]')) {
         tabBtn.onclick = () => {
           pidTab = tabBtn.dataset.ptab;
+          techOpen = true;
           render();
         };
       }
       for (const dBtn of contentEl.querySelectorAll('[data-dialect]')) {
         dBtn.onclick = () => {
           plcDialect = dBtn.dataset.dialect;
+          techOpen = true;
+          render();
+        };
+      }
+      for (const jBtn of contentEl.querySelectorAll('[data-jump-tag]')) {
+        jBtn.onclick = () => {
+          selectTag(jBtn.dataset.jumpTag, { scrollToHero: true });
+        };
+      }
+      for (const tBtn of contentEl.querySelectorAll('[data-select-tag]')) {
+        tBtn.onclick = () => {
+          const fromTable = Boolean(tBtn.closest('table'));
+          selectTag(tBtn.dataset.selectTag, { scrollToHero: fromTable });
+        };
+      }
+      for (const svgNode of contentEl.querySelectorAll('.asm-svg-node[data-tag]')) {
+        svgNode.onclick = () => selectTag(svgNode.dataset.tag);
+        svgNode.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectTag(svgNode.dataset.tag);
+          }
+        };
+      }
+      const clearTagBtn = contentEl.querySelector('#asm-clear-tag');
+      if (clearTagBtn) {
+        clearTagBtn.onclick = () => {
+          selectedTag = null;
           render();
         };
       }
       const dlFds = contentEl.querySelector('#asm-dl-fds');
       if (dlFds) dlFds.onclick = () => downloadText(docs.fileName, docs.markdown, 'text/markdown;charset=utf-8');
+      const dlCsv = contentEl.querySelector('#asm-dl-csv');
+      if (dlCsv) dlCsv.onclick = () => downloadText(docs.ioCsvFileName, docs.ioCsv, 'text/csv;charset=utf-8');
+      const dlDxf = contentEl.querySelector('#asm-dl-dxf');
+      if (dlDxf) {
+        const outDxfName = sampleId.endsWith('.dxf') ? sampleId : `${dag.projectId.toLowerCase()}.dxf`;
+        dlDxf.onclick = () => downloadText(outDxfName, dxfText, 'application/dxf;charset=utf-8');
+      }
+      const dlCsvInner = contentEl.querySelector('#asm-dl-csv-inner');
+      if (dlCsvInner) dlCsvInner.onclick = () => downloadText(docs.ioCsvFileName, docs.ioCsv, 'text/csv;charset=utf-8');
+      const printBtn = contentEl.querySelector('#asm-print-pdf');
+      if (printBtn) printBtn.onclick = () => window.print();
       const copyFds = contentEl.querySelector('#asm-copy-fds');
       if (copyFds) {
         copyFds.onclick = () => {
           navigator.clipboard?.writeText(docs.markdown);
-          copyFds.textContent = t('copiedBtn');
+          copyFds.innerHTML = T('copiedBtn');
+          clearTimeout(copyTimer);
+          copyTimer = setTimeout(() => {
+            if (copyFds.isConnected) copyFds.innerHTML = T('copyBtn');
+          }, 1800);
         };
       }
       const dlXml = contentEl.querySelector('#asm-dl-pid-xml');
@@ -528,22 +954,22 @@ export function mount(root) {
       const faultLshBtn = contentEl.querySelector('#asm-fault-lsh');
       if (faultLshBtn) {
         faultLshBtn.onclick = () => {
-          simState.faultLsh = true;
+          simState.faultSensor = true;
           render();
         };
       }
       const faultMotBtn = contentEl.querySelector('#asm-fault-motor');
       if (faultMotBtn) {
         faultMotBtn.onclick = () => {
-          simState.faultMotor = true;
+          simState.faultDrive = true;
           render();
         };
       }
       const faultResetBtn = contentEl.querySelector('#asm-fault-reset');
       if (faultResetBtn) {
         faultResetBtn.onclick = () => {
-          simState.faultLsh = false;
-          simState.faultMotor = false;
+          simState.faultSensor = false;
+          simState.faultDrive = false;
           render();
         };
       }
@@ -565,25 +991,25 @@ export function mount(root) {
           <div class="asm-bar"><span>${T('cadSourceBar')}</span><b>${meshRoles.length} STL · ${pinAudit.valid ? 'PINOUT OK' : 'CONFLICT'}</b></div>
           <div class="asm-body">
             <div class="asm-row">
-              <select id="asm-cad-preset" class="asm-select" style="flex:1">
-                <option value="luigi_lab4" ${cadPreset === 'luigi_lab4' ? 'selected' : ''}>Luigi Lab IV — Rover Autónomo (Arduino UNO + SG90 + HC-SR04)</option>
-                <option value="luigi_lab3" ${cadPreset === 'luigi_lab3' ? 'selected' : ''}>Luigi Lab III — Rover Explorador (Arduino UNO + HC-SR04 + APDS-9960)</option>
+              <select id="asm-cad-preset" class="asm-select" style="flex:1" ${A({ 'aria-label': 'cadPresetAria' })}>
+                <option value="luigi_lab4" ${cadPreset === 'luigi_lab4' ? 'selected' : ''}>${esc(t('cadPresetLab4'))}</option>
+                <option value="luigi_lab3" ${cadPreset === 'luigi_lab3' ? 'selected' : ''}>${esc(t('cadPresetLab3'))}</option>
               </select>
               <label class="asm-pill" style="cursor:pointer">
                 <span>${T('cadUploadStl')}</span>
-                <input type="file" id="asm-stl-files" accept=".stl" multiple hidden />
+                <input type="file" id="asm-stl-files" class="asm-sr-input" accept=".stl" multiple />
               </label>
               <label class="asm-pill" style="cursor:pointer">
                 <span>${T('cadUploadIno')}</span>
-                <input type="file" id="asm-ino-file" accept=".ino,.c,.cpp,.txt" hidden />
+                <input type="file" id="asm-ino-file" class="asm-sr-input" accept=".ino,.c,.cpp,.txt" />
               </label>
-              <a class="asm-pill signal" href="#/simulations/luigi_lab4">${T('cadOpenRoverSim')}</a>
+              <a class="asm-pill signal" href="/simulations/luigi_lab4">${T('cadOpenRoverSim')}</a>
             </div>
 
             <div class="asm-pid-stage">
               <div class="asm-badges">
                 <span class="asm-badge ${pinAudit.valid ? 'ok' : 'err'}">${
-                  pinAudit.valid ? `✓ Pinout Valid (${pinAudit.interruptMode})` : `✗ ${pinAudit.errors.join(' | ')}`
+                  pinAudit.valid ? `${T('cadPinoutValid')} (${esc(pinAudit.interruptMode)})` : `✗ ${esc(pinAudit.errors.join(' | '))}`
                 }</span>
                 ${parsedIno.bottlenecks.map((b) => `<span class="asm-badge err">⚠ ${esc(b.type)}: ${esc(b.fix)}</span>`).join('')}
               </div>
@@ -604,10 +1030,10 @@ export function mount(root) {
       <div class="asm-col">
         <section class="asm-win">
           <div class="asm-bar"><span>${T('cadOutBar')}</span><b>${esc(cadPreset.toUpperCase())}</b></div>
-          <div class="asm-tabs" role="tablist">
-            <button type="button" class="asm-tab" data-ctab="audit" aria-selected="${cadTab === 'audit'}">${T('cadTabAudit')}</button>
-            <button type="button" class="asm-tab" data-ctab="ino" aria-selected="${cadTab === 'ino'}">${T('cadTabIno')}</button>
-            <button type="button" class="asm-tab" data-ctab="xml" aria-selected="${cadTab === 'xml'}">${T('cadTabXml')}</button>
+          <div class="asm-tabs" role="tablist" ${A({ 'aria-label': 'cadTabsAria' })}>
+            <button type="button" class="asm-tab" role="tab" data-ctab="audit" aria-selected="${cadTab === 'audit'}">${T('cadTabAudit')}</button>
+            <button type="button" class="asm-tab" role="tab" data-ctab="ino" aria-selected="${cadTab === 'ino'}">${T('cadTabIno')}</button>
+            <button type="button" class="asm-tab" role="tab" data-ctab="xml" aria-selected="${cadTab === 'xml'}">${T('cadTabXml')}</button>
           </div>
           <div class="asm-body">
             ${
@@ -616,7 +1042,7 @@ export function mount(root) {
               <h3 class="asm-sec-title">${T('cadAuditBar')}</h3>
               <div class="asm-table-wrap">
                 <table class="asm-table">
-                  <thead><tr><th>Signal</th><th>MCU Pin</th><th>Hardware Bus / Timer</th></tr></thead>
+                  <thead><tr><th>${T('colCadSignal')}</th><th>${T('colCadPin')}</th><th>${T('colCadBus')}</th></tr></thead>
                   <tbody>
                     ${Object.entries(activePinout)
                       .map(
@@ -655,7 +1081,7 @@ export function mount(root) {
                     ? `<button type="button" class="asm-pill signal" id="asm-dl-cad-xml">${T('dlXmlBtn')}</button>`
                     : `<button type="button" class="asm-pill signal" id="asm-dl-cad-ino">${T('cadDlInoBtn')}</button>`
                 }
-                <a class="asm-pill signal" href="#/simulations/luigi_lab4">${T('cadOpenRoverSim')}</a>
+                <a class="asm-pill signal" href="/simulations/luigi_lab4">${T('cadOpenRoverSim')}</a>
               </div>
               <pre class="asm-code"><code>${esc(cadTab === 'xml' ? compiledMjcf.robotXml : CALIBRATED_LAB4_C99)}</code></pre>`
             }
@@ -718,40 +1144,31 @@ export function mount(root) {
 
   render();
 
-  // Live P&ID process ticker (updates weight, step & SVG smoothly every 900 ms when in P&ID mode)
+  // Live P&ID sequence ticker (updates hero HUD + SVG classes in-place every 1800 ms without wiping keyboard focus)
   const ticker = setInterval(() => {
-    if (mode !== 'pid' || simState.faultLsh || simState.faultMotor) return;
-    if (simState.stepIdx === 1) {
-      simState.weightKg += 18.5;
-      if (simState.weightKg >= 300) {
-        simState.weightKg = 300;
-        simState.stepIdx = 2;
-      }
-    } else if (simState.stepIdx === 2) {
-      simState.stepIdx = 3;
-    } else if (simState.stepIdx === 3) {
-      simState.weightKg = Math.max(8, simState.weightKg - 95);
-      if (simState.weightKg <= 10) {
-        simState.weightKg = 12;
-        simState.batches += 1;
-        simState.stepIdx = 1;
-      }
+    if (
+      document.hidden ||
+      reducedMotionQuery?.matches ||
+      mode !== 'pid' ||
+      pidStep !== 'result' ||
+      simState.faultSensor ||
+      simState.faultDrive ||
+      !currentDag ||
+      !currentSteps.length
+    ) {
+      return;
     }
-    const wEl = contentEl.querySelector('#asm-hud-weight');
-    const bEl = contentEl.querySelector('#asm-hud-batches');
+    simState.stepIdx = (simState.stepIdx + 1) % currentSteps.length;
+    const liveSig = getLiveDiagramSignals(currentDag, currentSteps);
     const sEl = contentEl.querySelector('#asm-hud-state');
-    const svgHolder = contentEl.querySelector('#asm-svg-holder');
-    if (wEl) wEl.textContent = `${simState.weightKg.toFixed(1)} kg`;
-    if (bEl) bEl.textContent = String(simState.batches);
-    if (sEl) {
-      const stateNames = ['00 · IDLE', '10 · DOSING', '20 · MIXING', '30 · DISCHARGE'];
-      sEl.textContent = stateNames[simState.stepIdx];
+    const aEl = contentEl.querySelector('#asm-hud-active');
+    const svgEl = contentEl.querySelector('#asm-svg-holder svg');
+    if (sEl) sEl.textContent = liveSig.stateText;
+    if (aEl) aEl.textContent = `${liveSig.activeTags.length} / ${currentDag.nodes.length}`;
+    if (svgEl) {
+      applySvgLiveState(svgEl, { activeTags: liveSig.activeTags, faultTags: liveSig.faultTags });
     }
-    if (svgHolder) {
-      const dag = parseDxfPid(dxfText, { fileName: sampleId, processGoal });
-      svgHolder.innerHTML = renderPidFlowSvg(dag);
-    }
-  }, 900);
+  }, 1800);
 
   const stopLang = onLang(() => {
     if (PID_SAMPLE_DXFS[sampleId]) {
@@ -761,7 +1178,11 @@ export function mount(root) {
   });
 
   return () => {
+    detachViewport();
     clearInterval(ticker);
+    clearTimeout(copyTimer);
+    clearPreviewUrl();
+    lastPdfFile = null;
     stopLang();
     cleanups.forEach((fn) => fn());
   };

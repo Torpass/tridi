@@ -1,12 +1,24 @@
-/* #/assembler — Tridi Assembler Studio (P&ID .dxf + CAD .stl/.ino -> ISA-5.1 Docs, 3D Twin & PLC/C99 Code) */
+/* #/assembler — Tridi Assembler Studio (P&ID .dxf/.pdf + CAD .stl/.ino -> ISA-5.1 Docs, 3D Twin & PLC/C99 Code) */
 
 .asm-page {
   width: min(1720px, 100%);
   margin: 0 auto;
   min-height: 100svh;
   padding: 14px 20px 28px;
-  background: #08090b;
-  color: var(--fg, #f5f5f5);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.asm-sr-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .asm-shell {
@@ -18,6 +30,7 @@
 }
 
 .asm-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -26,35 +39,61 @@
   border: 1px solid rgb(241 243 238 / 0.16);
   border-radius: 999px;
   background: rgb(18 20 23 / 0.78);
-  color: var(--fg-2, #a3a3a3);
+  color: var(--ink-soft);
   font: 500 12px/1 var(--mono);
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: border-color 0.2s, color 0.2s, background-color 0.2s, transform 0.15s;
+  transition:
+    border-color var(--hover),
+    color var(--hover),
+    background-color var(--hover),
+    transform var(--dur-micro) var(--ease);
 }
 
-.asm-pill:hover,
-.asm-pill:focus-visible {
-  border-color: var(--fg);
-  color: var(--fg);
+@media (hover: hover) and (pointer: fine) {
+  .asm-pill:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+    background: rgb(241 243 238 / 0.08);
+  }
+}
+
+.asm-pill:focus-visible,
+.asm-pill:focus-within {
+  border-color: var(--ink);
+  color: var(--ink);
   background: rgb(241 243 238 / 0.08);
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
 }
 
 .asm-pill:active {
   transform: scale(0.97);
 }
 
-.asm-pill.signal {
-  border-color: var(--signal, #c8ff2e);
-  background: rgb(200 255 46 / 0.1);
-  color: var(--signal, #c8ff2e);
+.asm-pill.signal,
+.asm-pill.signal span {
+  border-color: transparent;
+  background: var(--signal);
+  color: var(--on-signal);
+  font-weight: 600;
 }
 
-.asm-pill.signal:hover,
-.asm-pill.signal:focus-visible {
-  background: var(--signal, #c8ff2e);
-  color: #08090b;
+@media (hover: hover) and (pointer: fine) {
+  .asm-pill.signal:hover,
+  .asm-pill.signal:hover span {
+    background: #d4ff4d;
+    border-color: transparent;
+    color: var(--on-signal);
+  }
+}
+
+.asm-pill.signal:focus-visible,
+.asm-pill.signal:focus-visible span {
+  background: #d4ff4d;
+  border-color: transparent;
+  color: var(--on-signal);
 }
 
 /* Mode selector (compact pill toggle in header) */
@@ -74,24 +113,29 @@
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
-  color: var(--fg-2, #a3a3a3);
+  color: var(--ink-soft);
   font: 600 11.5px/1 var(--display);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  transition:
+    background-color var(--hover),
+    color var(--hover),
+    border-color var(--hover);
 }
 
-.asm-mode-btn:not([aria-selected='true']):hover:not(:disabled) {
-  color: var(--fg, #f5f5f5);
-  background: rgb(241 243 238 / 0.06);
-  border-color: transparent;
+@media (hover: hover) and (pointer: fine) {
+  .asm-mode-btn:not([aria-selected='true']):hover:not(:disabled) {
+    color: var(--ink);
+    background: rgb(241 243 238 / 0.06);
+    border-color: transparent;
+  }
 }
 
 .asm-mode-btn[aria-selected='true'],
 .asm-mode-btn[aria-selected='true']:hover:not(:disabled) {
-  border-color: rgb(200 255 46 / 0.35);
-  background: rgb(200 255 46 / 0.14);
-  color: var(--signal, #c8ff2e);
+  border-color: rgb(241 243 238 / 0.35);
+  background: rgb(241 243 238 / 0.14);
+  color: var(--ink);
   cursor: default;
 }
 
@@ -118,9 +162,9 @@
 .asm-win {
   display: grid;
   align-content: start;
-  border: 1px solid rgb(241 243 238 / 0.12);
-  border-radius: 12px;
-  background: #121417;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: rgb(10 12 16 / 0.84);
   box-shadow: inset 0 0.75px 0 rgb(255 255 255 / 0.08);
   overflow: hidden;
 }
@@ -137,11 +181,11 @@
   font: 600 10.5px/1.2 var(--mono);
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--dim, #7a7a7a);
+  color: var(--muted);
 }
 
 .asm-bar b {
-  color: var(--fg-2, #a3a3a3);
+  color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
 
@@ -161,7 +205,7 @@
   font: 600 11px/1.2 var(--mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--fg-2, #a3a3a3);
+  color: var(--ink-soft);
 }
 
 .asm-row {
@@ -178,8 +222,8 @@
   padding: 9px 12px;
   border: 1px solid rgb(241 243 238 / 0.16);
   border-radius: 8px;
-  background: #08090b;
-  color: var(--fg);
+  background: var(--bg);
+  color: var(--ink);
   font: 500 13px/1.4 var(--display);
 }
 
@@ -206,13 +250,13 @@
   font: 600 10.5px/1 var(--mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: var(--fg-2);
+  color: var(--ink-soft);
 }
 
 .asm-badge.ok {
   border-color: rgb(241 243 238 / 0.24);
   background: rgb(241 243 238 / 0.07);
-  color: var(--fg, #f5f5f5);
+  color: var(--ink);
 }
 
 .asm-badge.err {
@@ -221,14 +265,20 @@
   color: #ff7a7a;
 }
 
-/* Live P&ID Schematic & Fault Stress-Test */
+/* Live P&ID Schematic & Fault Stress-Test (zero nested borders inside Level 2 cards) */
 .asm-pid-stage {
   display: grid;
   gap: 12px;
   padding: 12px;
-  border: 1px solid rgb(241 243 238 / 0.1);
-  border-radius: 10px;
-  background: #08090b;
+  border: 0;
+  border-radius: var(--r-2);
+  background: rgb(8 9 11 / 0.55);
+}
+
+.asm-pid-stage--hero {
+  padding: 0;
+  border: none;
+  background: transparent;
 }
 
 .asm-pid-hud {
@@ -241,31 +291,31 @@
   display: grid;
   gap: 3px;
   padding: 8px 10px;
-  border: 1px solid rgb(241 243 238 / 0.1);
-  border-radius: 8px;
-  background: #121417;
+  border: 0;
+  border-radius: var(--r-2);
+  background: rgb(241 243 238 / 0.035);
 }
 
 .asm-hud-card span {
   font: 500 10px/1.2 var(--mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--dim);
+  color: var(--muted);
 }
 
 .asm-hud-card b {
   font: 600 13px/1.2 var(--mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: var(--fg);
+  color: var(--ink);
 }
 
 .asm-hud-card b.trip {
-  color: #ff6b6b;
+  color: var(--error);
 }
 
 .asm-hud-card b.ok {
-  color: var(--fg, #f5f5f5);
+  color: var(--ink);
 }
 
 .asm-pid-svg {
@@ -276,6 +326,407 @@
   border: 1px solid rgb(241 243 238 / 0.08);
   border-radius: 8px;
   background: #0b0d11;
+}
+
+.asm-pid-svg--dynamic {
+  max-height: 540px;
+}
+
+.asm-pid-svg--compact {
+  max-height: 360px;
+}
+
+/* Pan / zoom viewport around the plant-sized schematic (web/src/pid-viewport.js) */
+#asm-svg-holder.pid-vp {
+  position: relative;
+  height: clamp(420px, 68vh, 780px);
+  overflow: hidden;
+  border: 1px solid rgb(241 243 238 / 0.08);
+  border-radius: 8px;
+  background: #0b0d11;
+  cursor: grab;
+  touch-action: pan-y; /* one finger still scrolls the page vertically; pinch/drag handled in JS */
+  user-select: none;
+}
+
+#asm-svg-holder.pid-vp.is-zoomed {
+  touch-action: none; /* zoomed in: one finger pans the drawing */
+}
+
+#asm-svg-holder.pid-vp.is-panning {
+  cursor: grabbing;
+}
+
+#asm-svg-holder.pid-vp:fullscreen,
+#asm-svg-holder.pid-vp.is-pseudo-full {
+  height: 100vh;
+  height: 100dvh;
+  border-radius: 0;
+  touch-action: none;
+}
+
+#asm-svg-holder.pid-vp.is-pseudo-full {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.pid-vp-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.pid-vp-stage .asm-pid-svg {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.pid-vp-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgb(10 12 16 / 0.86);
+}
+
+.pid-vp-controls button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: rgb(241 243 238 / 0.06);
+  color: var(--ink);
+  font: 600 13px/1 var(--mono);
+  cursor: pointer;
+}
+
+.pid-vp-controls button:hover,
+.pid-vp-controls button:focus-visible {
+  border-color: var(--signal);
+  outline: none;
+}
+
+.pid-vp-zoom {
+  min-width: 44px;
+  padding: 0 4px;
+  font: 500 11px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--muted);
+}
+
+.pid-vp-hint {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  z-index: 2;
+  margin: 0;
+  font: 500 10.5px/1.2 var(--mono);
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+@media (max-width: 860px) {
+  #asm-svg-holder.pid-vp {
+    height: clamp(360px, 62svh, 560px);
+  }
+}
+
+@media print {
+  #asm-svg-holder.pid-vp {
+    height: auto;
+    overflow: visible;
+  }
+
+  .pid-vp-stage {
+    position: static;
+    transform: none !important;
+  }
+
+  .pid-vp-stage .asm-pid-svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+}
+
+/* Dynamic 2D P&ID SVG piping & interactive ISA-5.1 nodes */
+.asm-svg-edge {
+  stroke: #505866;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    stroke var(--hover),
+    stroke-opacity var(--hover),
+    stroke-width var(--hover);
+}
+
+.asm-svg-edge.is-dim {
+  stroke-opacity: 0.2;
+}
+
+.asm-svg-edge.is-active {
+  stroke: rgb(200 255 46 / 0.72);
+  stroke-width: 2.2;
+  stroke-dasharray: 6 4;
+  animation: asm-pipe-flow 0.9s linear infinite;
+}
+
+.asm-svg-edge.is-selected {
+  stroke: var(--signal);
+  stroke-width: 2.7;
+  stroke-opacity: 1;
+  stroke-dasharray: 7 4;
+  animation: asm-pipe-flow 0.85s linear infinite;
+}
+
+.asm-svg-edge.is-fault {
+  stroke: #ff6b6b;
+  stroke-width: 2.5;
+  stroke-opacity: 1;
+  stroke-dasharray: 4 3;
+}
+
+@keyframes asm-pipe-flow {
+  from {
+    stroke-dashoffset: 22;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.asm-svg-node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--hover);
+}
+
+.asm-svg-node.is-dim {
+  opacity: 0.28;
+}
+
+.asm-svg-node.is-neighbor {
+  opacity: 0.95;
+}
+
+.asm-svg-halo {
+  stroke: transparent;
+  stroke-width: 2;
+  transition: stroke var(--hover);
+}
+
+.asm-svg-node:hover .asm-svg-halo,
+.asm-svg-node:focus-visible .asm-svg-halo {
+  stroke: rgb(241 243 238 / 0.55);
+}
+
+.asm-svg-node.is-active .asm-svg-halo {
+  stroke: rgb(200 255 46 / 0.45);
+}
+
+.asm-svg-node.is-selected .asm-svg-halo,
+.asm-svg-node.is-selected:hover .asm-svg-halo {
+  stroke: var(--signal);
+  stroke-width: 2.4;
+}
+
+.asm-svg-node.is-fault .asm-svg-halo {
+  stroke: #ff6b6b;
+  stroke-width: 2.4;
+}
+
+.asm-svg-tag-bg {
+  fill: #0d1015;
+  stroke: rgb(241 243 238 / 0.18);
+  stroke-width: 0.9;
+}
+
+.asm-svg-tag-text {
+  font-family: var(--mono);
+  font-size: 9.2px;
+  font-weight: 600;
+  fill: var(--ink);
+  pointer-events: none;
+}
+
+.asm-svg-node.is-selected .asm-svg-tag-bg,
+.asm-svg-node.is-selected:hover .asm-svg-tag-bg {
+  fill: var(--signal);
+  stroke: var(--signal);
+}
+
+.asm-svg-node.is-selected .asm-svg-tag-text,
+.asm-svg-node.is-selected:hover .asm-svg-tag-text {
+  fill: var(--bg);
+}
+
+.asm-svg-node.is-fault .asm-svg-tag-bg {
+  fill: rgb(255 107 107 / 0.22);
+  stroke: #ff6b6b;
+}
+
+/* Interactive clickable ISA tag buttons in Equipment & I/O tables */
+.asm-tag-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid rgb(241 243 238 / 0.16);
+  border-radius: 6px;
+  background: rgb(8 9 11 / 0.65);
+  color: var(--ink);
+  font: 600 11px/1.2 var(--mono);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--hover),
+    background-color var(--hover),
+    color var(--hover);
+}
+
+.asm-tag-btn:hover,
+.asm-tag-btn:focus-visible {
+  border-color: var(--signal);
+  background: rgb(200 255 46 / 0.12);
+  color: var(--signal);
+}
+
+.asm-tag-btn:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+.asm-tag-btn[aria-pressed='true'],
+.asm-tag-btn[aria-pressed='true']:hover {
+  border-color: var(--signal);
+  background: var(--signal);
+  color: var(--bg);
+}
+
+.asm-table tr.is-selected td {
+  background: rgb(200 255 46 / 0.08);
+}
+
+/* Selected Tag Inspector Card below the 2D P&ID schematic */
+.asm-inspector {
+  display: grid;
+  gap: 8px;
+  padding: 11px 13px;
+  border: 1px solid rgb(241 243 238 / 0.12);
+  border-radius: 8px;
+  background: #121417;
+}
+
+.asm-inspector.is-active {
+  border-color: rgb(200 255 46 / 0.35);
+}
+
+.asm-inspector-hint {
+  margin: 0;
+  font: 400 12px/1.4 var(--display);
+  color: var(--ink-soft);
+}
+
+.asm-inspector-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.asm-inspector-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.asm-inspector-title b {
+  font: 600 13px/1.25 var(--display);
+  color: var(--ink);
+}
+
+.asm-inspector-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  font: 400 12px/1.4 var(--display);
+  color: var(--ink-body);
+}
+
+.asm-inspector-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font: 500 11px/1.3 var(--mono);
+  color: var(--muted);
+}
+
+/* Multi-page PDF selector bar */
+.asm-pdf-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.asm-pdf-pages-label {
+  font: 600 10.5px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.asm-page-btn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid rgb(241 243 238 / 0.16);
+  border-radius: 999px;
+  background: rgb(8 9 11 / 0.75);
+  color: var(--ink-soft);
+  font: 600 11px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    border-color var(--hover),
+    background-color var(--hover),
+    color var(--hover);
+}
+
+.asm-page-btn:not([aria-current='page']):hover:not(:disabled) {
+  border-color: var(--ink);
+  color: var(--ink);
+  background: rgb(241 243 238 / 0.08);
+}
+
+.asm-page-btn[aria-current='page'],
+.asm-page-btn[aria-current='page']:hover:not(:disabled) {
+  border-color: var(--signal);
+  background: rgb(200 255 46 / 0.14);
+  color: var(--signal);
+  cursor: default;
+}
+
+.asm-page-btn:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
 }
 
 /* Output tabs */
@@ -294,24 +745,29 @@
   border: 1px solid rgb(241 243 238 / 0.14);
   border-radius: 999px;
   background: transparent;
-  color: var(--fg-2);
+  color: var(--ink-soft);
   font: 600 11.5px/1 var(--display);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.18s, color 0.18s, border-color 0.18s;
+  transition:
+    background-color var(--hover),
+    color var(--hover),
+    border-color var(--hover);
 }
 
-.asm-tab:not([aria-selected='true']):hover:not(:disabled) {
-  color: var(--fg, #f5f5f5);
-  background: rgb(241 243 238 / 0.06);
-  border-color: rgb(241 243 238 / 0.24);
+@media (hover: hover) and (pointer: fine) {
+  .asm-tab:not([aria-selected='true']):hover:not(:disabled) {
+    color: var(--ink);
+    background: rgb(241 243 238 / 0.06);
+    border-color: rgb(241 243 238 / 0.24);
+  }
 }
 
 .asm-tab[aria-selected='true'],
 .asm-tab[aria-selected='true']:hover:not(:disabled) {
   border-color: rgb(200 255 46 / 0.35);
   background: rgb(200 255 46 / 0.14);
-  color: var(--signal, #c8ff2e);
+  color: var(--signal);
   cursor: default;
 }
 
@@ -320,7 +776,7 @@
   font: 600 12px/1.25 var(--mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--fg-2, #a3a3a3);
+  color: var(--ink-soft);
 }
 
 .asm-table-wrap {
@@ -349,12 +805,12 @@
   font: 600 10px/1.2 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--dim);
+  color: var(--muted);
 }
 
 .asm-table code {
   font: 600 11px/1.2 var(--mono);
-  color: var(--fg);
+  color: var(--ink);
 }
 
 .asm-narrative-list {
@@ -369,20 +825,20 @@
   display: grid;
   gap: 4px;
   padding: 10px 12px;
-  border: 1px solid rgb(241 243 238 / 0.1);
-  border-radius: 8px;
-  background: rgb(8 9 11 / 0.55);
+  border: 0;
+  border-radius: var(--r-2);
+  background: rgb(241 243 238 / 0.035);
 }
 
 .asm-narrative-list b {
   font: 600 11.5px/1.2 var(--mono);
-  color: var(--fg, #f5f5f5);
+  color: var(--ink);
 }
 
 .asm-narrative-list p {
   margin: 0;
   font: 400 12.5px/1.5 var(--display);
-  color: #bdbdbd;
+  color: var(--ink-body);
 }
 
 .asm-code {
@@ -390,9 +846,9 @@
   padding: 14px;
   max-height: 480px;
   overflow: auto;
-  border: 1px solid rgb(241 243 238 / 0.12);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #08090b;
+  background: var(--bg);
   font: 500 11.5px/1.5 var(--mono);
   color: #e4e8ee;
   white-space: pre;
@@ -405,9 +861,9 @@
   gap: 8px;
 }
 
-@media (max-width: 600px) {
-  .asm-comp-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 1000px) {
+  .asm-page {
+    padding: calc(var(--topbar-h) + 12px) 12px 28px;
   }
 }
 
@@ -415,17 +871,388 @@
   display: grid;
   gap: 4px;
   padding: 9px 11px;
-  border: 1px solid rgb(241 243 238 / 0.1);
-  border-radius: 8px;
-  background: #08090b;
+  border: 0;
+  border-radius: var(--r-2);
+  background: rgb(241 243 238 / 0.035);
 }
 
 .asm-comp-card b {
   font: 600 12px/1.25 var(--display);
-  color: var(--fg);
+  color: var(--ink);
 }
 
 .asm-comp-card span {
   font: 500 10.5px/1.3 var(--mono);
-  color: var(--dim);
+  color: var(--muted);
+}
+
+/* Commercial 2-Step P&ID Flow (Option A: Clean Dropzone -> Executive FDS + Collapsible Tech Drawer) */
+.asm-simple-wrap {
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: 14px;
+}
+
+.asm-drop-card {
+  width: min(760px, 100%);
+  margin: 6px auto 0;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: rgb(10 12 16 / 0.84);
+  box-shadow: inset 0 0.75px 0 rgb(255 255 255 / 0.08);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  text-align: center;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.asm-drop-card > * {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.asm-drop-kicker {
+  margin: 0;
+  font: 600 11px/1.2 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.asm-drop-card h2 {
+  margin: 0;
+  font: 600 clamp(22px, 3vw, 29px)/1.18 var(--display);
+  color: var(--ink);
+}
+
+.asm-drop-lead {
+  margin: 0 auto;
+  max-width: 60ch;
+  font: 400 14px/1.55 var(--display);
+  color: var(--ink-body);
+}
+
+.asm-dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 136px;
+  padding: 20px 18px;
+  border: 1.5px dashed rgb(241 243 238 / 0.24);
+  border-radius: 12px;
+  background: rgb(8 9 11 / 0.65);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--hover),
+    background-color var(--hover),
+    transform var(--dur-micro) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .asm-dropzone:hover {
+    border-color: var(--signal);
+    background: var(--signal-soft);
+  }
+}
+
+.asm-dropzone.dragging,
+.asm-dropzone:focus-within {
+  border-color: var(--signal);
+  background: var(--signal-soft);
+}
+
+.asm-dropzone:focus-within {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+.asm-dropzone[aria-busy='true'] {
+  opacity: 0.72;
+  cursor: progress;
+}
+
+.asm-dropzone strong,
+.asm-dropzone strong span {
+  color: var(--on-signal);
+  font: 600 13.5px/1.2 var(--display);
+}
+
+.asm-dropzone strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--signal);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+  text-align: center;
+  transition:
+    background-color var(--hover),
+    box-shadow var(--hover),
+    transform var(--dur-micro) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .asm-dropzone:hover strong {
+    background: #d4ff4d;
+    border-color: transparent;
+    box-shadow: 0 8px 24px -6px var(--signal-glow);
+  }
+}
+
+.asm-dropzone[aria-busy='true'] {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.asm-dropzone > span {
+  display: block;
+  margin: 0 auto;
+  font: 400 12.5px/1.4 var(--display);
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.asm-samples-box {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(241 243 238 / 0.1);
+}
+
+.asm-samples-box p {
+  margin: 0;
+  font: 500 12px/1.3 var(--mono);
+  color: var(--muted);
+}
+
+.asm-samples-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.asm-samples-row .asm-pill {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.35;
+  padding: 8px 14px;
+}
+
+.asm-doc-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: rgb(10 12 16 / 0.84);
+}
+
+.asm-doc-objective {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--signal);
+  border-radius: 6px;
+  background: rgb(8 9 11 / 0.55);
+  font: 400 13.5px/1.55 var(--display);
+  color: var(--ink-body);
+}
+
+.asm-upload-error {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid rgb(255 106 90 / 0.45);
+  border-radius: 8px;
+  background: rgb(255 106 90 / 0.12);
+  font: 500 12.5px/1.45 var(--display);
+  color: #ff8a7e;
+  text-align: left;
+}
+
+.asm-upload-status {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid rgb(200 255 46 / 0.35);
+  border-radius: 8px;
+  background: rgb(200 255 46 / 0.08);
+  font: 500 12.5px/1.4 var(--mono);
+  color: var(--ink);
+  text-align: center;
+}
+
+.asm-preview-img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8f9fa;
+  padding: 6px;
+}
+
+.asm-usage-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: rgb(8 9 11 / 0.35);
+  font: 500 11px/1.3 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.asm-usage-bar b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.asm-tech-drawer {
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: rgb(10 12 16 / 0.84);
+  overflow: hidden;
+}
+
+.asm-tech-drawer > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: rgb(8 9 11 / 0.55);
+  font: 600 12px/1.3 var(--mono);
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--hover),
+    color var(--hover);
+}
+
+.asm-tech-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .asm-tech-drawer > summary:hover {
+    background: rgb(241 243 238 / 0.06);
+    color: var(--signal);
+  }
+}
+
+.asm-tech-drawer[open] > summary {
+  border-bottom: 1px solid rgb(241 243 238 / 0.1);
+}
+
+.asm-chevron {
+  display: inline-block;
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+.asm-tech-drawer[open] .asm-chevron {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 640px) {
+  .asm-modes {
+    flex-wrap: nowrap;
+  }
+
+  .asm-mode-btn {
+    padding: 0 11px;
+    font-size: 11px;
+  }
+
+  .asm-comp-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .asm-pid-hud {
+    grid-template-columns: 1fr;
+  }
+
+  .asm-drop-card {
+    padding: 18px 16px;
+    text-align: left;
+  }
+
+  .asm-drop-lead {
+    margin: 0;
+  }
+
+  .asm-samples-row {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asm-pill,
+  .asm-mode-btn,
+  .asm-tab,
+  .asm-dropzone,
+  .asm-dropzone strong,
+  .asm-tech-drawer > summary,
+  .asm-chevron,
+  .asm-svg-edge,
+  .asm-svg-node,
+  .asm-svg-halo,
+  .asm-tag-btn,
+  .asm-page-btn {
+    transition: none;
+  }
+
+  .asm-svg-edge.is-active,
+  .asm-svg-edge.is-selected {
+    animation: none;
+  }
+
+  .asm-pill:active {
+    transform: none;
+  }
+}
+
+@media print {
+  .app-topbar,
+  .screen-toolbar,
+  .asm-doc-header,
+  .asm-tech-drawer,
+  .asm-no-print {
+    display: none !important;
+  }
+  .asm-tag-btn {
+    border: none !important;
+    background: transparent !important;
+    color: #000 !important;
+    padding: 0 !important;
+  }
+  .asm-page,
+  .asm-win {
+    background: #fff !important;
+    color: #000 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
 }

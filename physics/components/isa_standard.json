@@ -3,26 +3,54 @@
   "version": "2026.11",
   "firstLetters": {
     "A": { "variable": "Analysis", "es": "Análisis (pH, conductividad, composición)" },
+    "B": { "variable": "Burner / Combustion", "es": "Quemador / Combustión" },
+    "C": { "variable": "Conductivity (user's choice)", "es": "Conductividad (a elección del usuario)" },
+    "D": { "variable": "Density", "es": "Densidad" },
+    "E": { "variable": "Voltage", "es": "Voltaje" },
     "F": { "variable": "Flow Rate", "es": "Caudal / Flujo" },
+    "H": { "variable": "Hand (manual)", "es": "Manual" },
+    "I": { "variable": "Current", "es": "Corriente" },
+    "J": { "variable": "Power", "es": "Potencia" },
+    "K": { "variable": "Time / Schedule", "es": "Tiempo / Programa" },
     "L": { "variable": "Level", "es": "Nivel" },
+    "M": { "variable": "Moisture / Humidity", "es": "Humedad" },
     "P": { "variable": "Pressure / Vacuum", "es": "Presión / Vacío" },
+    "Q": { "variable": "Quantity", "es": "Cantidad" },
+    "R": { "variable": "Radiation", "es": "Radiación" },
     "S": { "variable": "Speed / Frequency", "es": "Velocidad / Frecuencia" },
     "T": { "variable": "Temperature", "es": "Temperatura" },
+    "U": { "variable": "Multivariable", "es": "Multivariable" },
     "V": { "variable": "Vibration / Mechanical Analysis", "es": "Vibración / Análisis mecánico" },
     "W": { "variable": "Weight / Force", "es": "Peso / Fuerza (Celdas de carga)" },
+    "X": { "variable": "Unclassified", "es": "Sin clasificar" },
+    "Y": { "variable": "Event / State", "es": "Evento / Estado" },
     "Z": { "variable": "Position / Dimension", "es": "Posición / Actuador lineal" }
   },
   "succeedingLetters": {
+    "A": { "function": "Alarm", "es": "Alarma" },
     "C": { "function": "Control", "es": "Controlador" },
     "E": { "function": "Sensor / Primary Element", "es": "Elemento primario" },
+    "G": { "function": "Gauge / Glass (local)", "es": "Visor / Indicador local" },
     "H": { "function": "High Alarm / Switch", "es": "Alto (Alarma / Switch)" },
     "I": { "function": "Indicate", "es": "Indicador" },
+    "K": { "function": "Control Station", "es": "Estación de control" },
     "L": { "function": "Low Alarm / Switch", "es": "Bajo (Alarma / Switch)" },
+    "O": { "function": "Orifice / Restriction", "es": "Orificio / Restricción" },
+    "R": { "function": "Record", "es": "Registrador" },
     "S": { "function": "Switch", "es": "Interruptor discreto" },
     "T": { "function": "Transmitter", "es": "Transmisor (4-20 mA)" },
+    "U": { "function": "Multifunction", "es": "Multifunción" },
     "V": { "function": "Valve / Damper", "es": "Válvula de control / corte" },
     "Y": { "function": "Relay / Compute / Solenoid", "es": "Solenoide / Relé" },
     "Z": { "function": "Safety Actuator / Drive", "es": "Elemento final de seguridad" }
+  },
+  "variableModifiers": {
+    "D": { "modifier": "Differential", "es": "Diferencial" },
+    "F": { "modifier": "Ratio", "es": "Relación" },
+    "J": { "modifier": "Scan", "es": "Barrido" },
+    "K": { "modifier": "Rate of Change", "es": "Tasa de cambio" },
+    "Q": { "modifier": "Integrate / Totalize", "es": "Totalizador" },
+    "S": { "modifier": "Safety", "es": "Seguridad" }
   },
   "tagClasses": {
     "FV": {
@@ -197,6 +225,30 @@
       "failSafe": "Fail Open Clamp / Heater Off on E-Stop",
       "plcBlock": "FB_Valve_Standard",
       "geometry3d": { "kind": "packager", "size": [0.26, 0.26, 0.38], "color": [0.78, 0.98, 0.22, 1] }
+    },
+    "AT": {
+      "prefix": "AT",
+      "category": "sensor",
+      "isaName": "Analytical / pH / Conductivity Transmitter (Mettler-Toledo / Endress+Hauser)",
+      "isaNameEs": "Transmisor analítico de pH / conductividad (Mettler-Toledo)",
+      "ioRequirements": [
+        { "suffix": "PV", "type": "AI", "signal": "4-20 mA (0-14 pH)", "description": "Analytical pH / concentration process variable" }
+      ],
+      "failSafe": "Out-of-Range / Probe Fault (< 3.6 mA inhibits chemical dosing)",
+      "plcBlock": "FB_Analog_Scale",
+      "geometry3d": { "kind": "sensor", "radius": 0.04, "length": 0.12, "color": [0.78, 0.42, 0.96, 1] }
+    },
+    "FT": {
+      "prefix": "FT",
+      "category": "sensor",
+      "isaName": "Electromagnetic / Coriolis Flow Transmitter",
+      "isaNameEs": "Transmisor de caudal en línea",
+      "ioRequirements": [
+        { "suffix": "PV", "type": "AI", "signal": "4-20 mA + Pulse", "description": "Volumetric / mass flow rate" }
+      ],
+      "failSafe": "Zero-flow / pipe empty detection",
+      "plcBlock": "FB_Analog_Scale",
+      "geometry3d": { "kind": "sensor", "radius": 0.045, "length": 0.12, "color": [0.22, 0.85, 0.92, 1] }
     }
   }
 }

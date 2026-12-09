@@ -13,7 +13,7 @@ Tridi is a Physical AI platform (`https://trytridi.com`) with two input channels
 1. **Tridi Capture (Video to Robot):** ingests batches of internet or phone videos into 3D body + 21-keypoint 5-finger hands (`GVHMR + WiLoR`) and trains generalist humanoid policies (`Unitree G1`, `Unitree H1`) across edge cases and actuator faults.
 2. **Tridi Assembler (Hardware & Code to Sim-to-Real):** takes any physical robot or factory automation cell's CAD (`.stl`/`.step`/URDF) + existing code (`.ino`/`.py`/PLC), builds its calibrated MuJoCo digital twin, retrains its control policy at 50 Hz (`ONNX`), and compiles non-blocking native firmware (`.ino`/C) or drives it live over WebSerial (proven in `luigi_lab3` and next in `luigi_lab4`).
 
-Born at Platanus Hack 26 Caracas (Oct 23-25, 2026). Private company repo: `juanevillam/tridi` (deploys to `https://trytridi.com` on Cloudflare Pages); public YC mirror: `Torpass/tridi` (`https://tridi-alpha.vercel.app`).
+Born at Platanus Hack 26 Caracas (Oct 23-25, 2026). Company repo: `juanevillam/tridi`, public for now (deploys to `https://trytridi.com` on Cloudflare Pages); mirror for Vercel: `Torpass/tridi` (`https://tridi-alpha.vercel.app`), synced from `main` without `yc/` or `docs/meetings/`.
 
 ## `/tridi setup`
 
@@ -44,7 +44,7 @@ Read, in order, and summarize in a few lines what changed and what is next for t
   - Alongside the session log in `docs/log/`, whenever a session completes or advances a task in `docs/ROADMAP.md` (`J-*`, `P-*`, `C-*`, `A-*`), adds a new physical robot/factory case (`luigi_lab4`, etc.), changes JSON schemas/contracts, or modifies Cloudflare/infra/Sim-to-Real architecture, **automatically update**:
     1. **Layer 1 (Human-First):** `docs/ROADMAP.md` and `docs/status.md` (plus `docs/README.md` if a new active document is created).
     2. **Layer 2 (Technical):** `docs/infra-and-security.md`, `docs/architecture-and-sim2real.md`, or `docs/contract.md` depending on the area touched.
-  - **Public Mirror Boundary:** `yc/` lives exclusively in the private repo `juanevillam/tridi` and must **NEVER** be pushed to the public mirror `Torpass/tridi`.
+  - **Mirror Boundary:** `yc/` and `docs/meetings/` must **NEVER** reach the `Torpass/tridi` mirror. `juanevillam/tridi` is **public** for now (Juan's decision, Dec 8, 2026, while YC and Vercel X evaluate it), so `yc/` can be read there; `yc/` and `docs/meetings/` never go to the `Torpass/tridi` mirror, and when YC and Vercel answer the repo is split into a public one and a private one.
 - **Session log:** one file per session in `docs/log/` (`YYYY-MM-DD-HHMM-<person>-<topic>.md`, `session: <id from the log hook>`), updated before finishing every reply. Template in `docs/log/README.md`.
 
 ## Working on the YC application

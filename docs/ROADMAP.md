@@ -16,7 +16,7 @@
 3. **Lab Visual Standard (`trytridi.com`):**
    - All simulations in `#/simulations` (`Unitree G1`, `Rover Luigi v1`, `Rover Luigi v2`, `Industrial Cell`) run inside 3D plant/lab environments with physical lighting, **3D tags projected in real time onto each actuator/sensor**, and a **4-stage live narrator bar** that explains what the policy is deciding at each moment.
 4. **Strict Privacy Boundary (`yc/`):**
-   - The [`yc/`](../yc/README.md) folder lives only in the private repository `juanevillam/tridi` and is never pushed to any public mirror.
+   - The [`yc/`](../yc/README.md) folder is never copied to the `Torpass/tridi` mirror. `juanevillam/tridi` is public for now (see `S-4`), so `yc/` holds nothing that must stay secret.
 
 ---
 
@@ -103,7 +103,7 @@
 - [ ] **`S-2` · Pastor + Juan (previously César) · Reusable 3D object catalog:** the objects on the landings (tanks, conveyors, silos, valves) should be the same ones the industrial simulations use.
 - [x] **`S-3a` · Juan · Video server always on on Juan's Mac:** `launchd` service (`data/service.sh install`): it starts at login, restarts if it crashes, and keeps the Mac from sleeping; tunnel forced to HTTP/2 because some networks block QUIC. Cloud (GCP or another) to be evaluated in early 2027.
 - [ ] **`S-4` · Juan · `juanevillam/tridi` is public again (Dec 8) while Vercel evaluates the application** (they linked this repo). Exposed today: `yc/` (YC application, equity) and `docs/meetings/` (ZAKA audio). Decide: move those folders to a private repo now, and clean the history once there is an answer. After the Vercel and YC answers: private repo and delete the `Torpass/tridi` mirror.
-- [ ] **`S-5` · Juan + Pastor · Automatic `Torpass/tridi` mirror:** `.github/workflows/mirror.yml` syncs `main` on every push (without `yc/`, `docs/meetings/` or workflows). Missing: Juan creates the deploy key and saves it as the `MIRROR_DEPLOY_KEY` secret; Pastor (mirror admin) adds the public key with write permission.
+- [x] **`S-5` · Juan + Pastor · Automatic `Torpass/tridi` mirror:** `.github/workflows/mirror.yml` syncs `main` on every push (without `yc/`, `docs/meetings/` or workflows), with the `MIRROR_DEPLOY_KEY` deploy key Pastor added. Vercel deep links (`/industrial`) work since the rewrite moved to `web/vercel.json` (Dec 9).
 - [x] **`S-6` · Juan · Rate limit in Cloudflare (Dec 8):** the free rule is now `AI endpoint rate limit`: `POST /api/pid-analyze`, per IP, 3 requests every 10 s, 10 s block (it replaced "Leaked credential check", useless without login). Tested: the 4th request gets `error code: 1015`. It is approximate (Cloudflare counts per data center). We do not pay for Pro.
 - [x] **`S-7` · Juan · Dependabot without automatic PRs:** alerts active in all repos, automatic *security updates* turned off in `tridi` and `platanus-ideas` (like `portfolio`); PR #52 closed. Juan does the updates by hand.
 - [ ] **`S-3` · Juan · Audits:** run `/tridi-quality` before every ship.

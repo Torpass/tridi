@@ -48,7 +48,7 @@ All master identity files, presentations, field recordings and unedited transcri
 - **[`luigi-sim2real-case.md`](luigi-sim2real-case.md)**: Full technical log of **Case 01 (Luigi Differential Rover — Lab 3 and Lab 4)**: STL meshes, real failures on the Arduino UNO (`pulseIn` of `47,1 ms` → `ISR < 4 µs`, `APDS-9960` I2C clone with `Chip ID = 0x9E`, `Timer1` conflict between `<Servo.h>` and `D9/D10` on the `L298N`), and Sim-to-Real validation at `50 Hz`.
 - **[`plan-v3-assembler.md`](plan-v3-assembler.md)**: Historical specification of the v3 sprint (`Tridi Assembler` for Arduino carts and the first industrial cell `factory_cell`), whose deliverables are already integrated in production.
 - **[`log/`](log/README.md)**: Chronological history of each team member's work sessions (`YYYY-MM-DD-HHMM-<person>-<topic>.md`).
-- **[`../yc/`](../yc/README.md)** *(Exclusive to the private repo `juanevillam/tridi`)*: Official application submitted to **Y Combinator Winter 2027** ([`yc/yc-w27-reference.md`](../yc/yc-w27-reference.md)), audited metrics ([`yc/truth-today.md`](../yc/truth-today.md)), and competitor research ([`yc/competitors.md`](../yc/competitors.md)).
+- **[`../yc/`](../yc/README.md)** *(never copied to the `Torpass/tridi` mirror; readable in `juanevillam/tridi` while it is public)*: Official application submitted to **Y Combinator Winter 2027** ([`yc/yc-w27-reference.md`](../yc/yc-w27-reference.md)), audited metrics ([`yc/truth-today.md`](../yc/truth-today.md)), and competitor research ([`yc/competitors.md`](../yc/competitors.md)).
 
 ---
 

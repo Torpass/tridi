@@ -114,6 +114,6 @@ Open Claude Code in `tridi/` and agree to trust the folder, so the hooks run. If
 
 `setup.sh` checks that `gh` is ready and turns on, in your clone:
 
-- a hook that **blocks direct pushes to `main`** (protecting the branch on GitHub in a private repo requires GitHub Pro, so we guard it this way);
+- a hook that **blocks direct pushes to `main`** (GitHub branch protection needed GitHub Pro while the repo was private, so we guard it this way);
 - `pull.rebase`, so pulls do not create merge commits;
 - `rerere`, so git remembers how you resolved a conflict and does not ask you again.

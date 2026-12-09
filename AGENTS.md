@@ -1,6 +1,6 @@
 # Tridi: context for agents
 
-Private company repo of **Tridi** (`juanevillam/tridi`): Juan, Pastor and Ale (César left the team in November 2026; the YC W27 application still lists four founders, as submitted). Tridi is for Physical AI: it turns video and CAD hardware designs into physics simulations (MuJoCo) and trained controllers (`ONNX` at 50 Hz + deterministic native C/firmware for real-world Sim-to-Real transfer). Current product roadmap and task board: [`docs/ROADMAP.md`](docs/ROADMAP.md). Write the reason next to every threshold or magic number.
+Company repo of **Tridi** (`juanevillam/tridi`, public for now): Juan, Pastor and Ale (César left the team in November 2026; the YC W27 application still lists four founders, as submitted). Tridi is for Physical AI: it turns video and CAD hardware designs into physics simulations (MuJoCo) and trained controllers (`ONNX` at 50 Hz + deterministic native C/firmware for real-world Sim-to-Real transfer). Current product roadmap and task board: [`docs/ROADMAP.md`](docs/ROADMAP.md). Write the reason next to every threshold or magic number.
 
 ## Where the company stands (read this first)
 
@@ -27,7 +27,7 @@ Private company repo of **Tridi** (`juanevillam/tridi`): Juan, Pastor and Ale (C
 
 ## Remotes & Deploy
 
-- `origin` is `juanevillam/tridi` (private).
+- `origin` is `juanevillam/tridi`, **public** for now (Juan's decision, Dec 8, 2026, while YC and Vercel X evaluate it). After their answers it will be split into a public repo and a private one.
 - **Production (`https://trytridi.com`):** Deployed automatically from `main` to Cloudflare Pages (`tridi`, `tridi-18p.pages.dev`) via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). Full DNS, Cloudflare security, HSTS, DMARC/SPF, and deploy details live in [`docs/infra-and-security.md`](docs/infra-and-security.md).
 - **Video server:** `data/server.py` runs on Juan's Mac behind a Cloudflare tunnel (`data/serve.sh`); it writes the tunnel's changing URL to a gist that the web reads (`?api=` still overrides it). It keeps only PoseClips, never videos.
 
@@ -58,7 +58,7 @@ Rules and template in [`docs/log/README.md`](docs/log/README.md) and [`docs/READ
   Whenever a session completes or advances a task in [`docs/ROADMAP.md`](docs/ROADMAP.md) (`J-*`, `P-*`, `C-*`, `A-*`), adds a new physical robot/factory case (`luigi_lab4`, etc.), changes a JSON schema/contract, or modifies infrastructure (`trytridi.com` / Cloudflare / `data/server.py`) or Sim-to-Real architecture, the agent **MUST automatically update in the same branch before shipping**:
   1. **Layer 1 (Human-First):** [`docs/ROADMAP.md`](docs/ROADMAP.md) and this person's section of [`docs/status.md`](docs/status.md) (plus [`docs/README.md`](docs/README.md) if a new active document is created).
   2. **Layer 2 (Technical Manuals):** [`docs/infra-and-security.md`](docs/infra-and-security.md), [`docs/architecture-and-sim2real.md`](docs/architecture-and-sim2real.md), or [`docs/contract.md`](docs/contract.md) depending on the area touched.
-- **Public Mirror Boundary (`Torpass/tridi`):** [`yc/`](yc/README.md) lives exclusively in the private repo `juanevillam/tridi` and must **NEVER** be pushed to the public mirror `Torpass/tridi`.
+- **Mirror Boundary (`Torpass/tridi`):** [`yc/`](yc/README.md) and `docs/meetings/` must **NEVER** reach the `Torpass/tridi` mirror that Vercel serves ([`.github/workflows/mirror.yml`](.github/workflows/mirror.yml) strips them). `juanevillam/tridi` is **public** for now (Juan's decision, Dec 8, 2026, while YC and Vercel X evaluate it), so `yc/` can be read there.
 
 ## Team
 

@@ -1,4 +1,4 @@
-// The phone as the live camera (docs/contrato.md, "El teléfono como cámara"). Two halves that only
+// The phone as the live camera (docs/contract.md, "El teléfono como cámara"). Two halves that only
 // meet at the server (data/relay.py), which passes frames from one to the other in memory:
 //
 // - the phone (web #/camera/<session>): createLiveCapture with the back camera, and

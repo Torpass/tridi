@@ -1,119 +1,119 @@
-# Cómo trabajamos (ramas y commits)
+# How we work (branches and commits)
 
-Somos 4 trabajando en paralelo, casi siempre con agentes de IA. El objetivo de este flujo es uno solo: **que nadie tenga que ponerse al día a mano con lo que subieron los demás.**
+There are 4 of us working in parallel, almost always with AI agents. This workflow has a single goal: **nobody should have to catch up by hand with what the others pushed.**
 
-## La idea en 5 reglas
+## The idea in 5 rules
 
-1. **`main` siempre funciona.** Nadie trabaja directo en `main`.
-2. **Cada persona tiene su rama de trabajo**: `<nombre>/<tema>` (`pastor/fisica`, `juan/datos`, `cesar/ui`, `ale/docs`). No es una rama por prompt ni por feature: es tu espacio, y se reinicia sola cada vez que entregas.
-3. **Entregas seguido y en pedazos chicos**: cada vez que algo funciona (idealmente cada 30 a 60 minutos) corres `scripts/ship.sh`. Eso lo mete a `main` con squash, y tu rama queda igual a `main` para seguir.
-4. **Antes de cada prompt, tu rama se pone al día sola.** Un hook de Claude Code (`scripts/sync-main.sh`) trae lo nuevo de `main` y rebasea tu rama encima, y le cuenta al agente qué commits llegaron del equipo. Si hay un conflicto, no toca nada y le avisa al agente para que lo resuelva.
-5. **Cada quien es dueño de su carpeta.** Puedes tocar código de otro cuando haga falta, pero en un cambio chico y separado, y avisas en el grupo.
+1. **`main` always works.** Nobody works directly on `main`.
+2. **Each person has their own work branch**: `<name>/<topic>` (`pastor/fisica`, `juan/datos`, `cesar/ui`, `ale/docs`). It is not one branch per prompt or per feature: it is your space, and it resets itself every time you ship.
+3. **You ship often and in small pieces**: every time something works (ideally every 30 to 60 minutes) you run `scripts/ship.sh`. That puts it into `main` with a squash, and your branch ends up equal to `main` so you can keep going.
+4. **Before each prompt, your branch catches up by itself.** A Claude Code hook (`scripts/sync-main.sh`) fetches what is new on `main`, rebases your branch on top of it, and tells the agent which commits arrived from the team. If there is a conflict, it touches nothing and warns the agent so it can resolve it.
+5. **Everyone owns their folder.** You can touch someone else's code when needed, but in a small, separate change, and you tell the group.
 
-Con eso, si Juan entregó 10 cosas en 20 minutos, Ale no hace nada: en su próximo prompt ya las tiene debajo.
+With this, if Juan ships 10 things in 20 minutes, Ale does nothing: on her next prompt she already has them underneath.
 
-## El ciclo, paso a paso
+## The cycle, step by step
 
 ```bash
-# Una vez, al empezar
+# Once, when you start
 git switch -c pastor/fisica
 
-# Trabajas (con el agente o a mano) y commiteas cuando quieras
+# You work (with the agent or by hand) and commit whenever you want
 git add -A && git commit -m "feat(physics): add rigid bodies for the arena"
 
-# Cuando algo funciona: a main
+# When something works: to main
 scripts/ship.sh
-# o con título propio para el squash:
+# or with your own title for the squash:
 scripts/ship.sh "feat(physics): rigid bodies and collisions"
 ```
 
-`ship.sh` hace, en orden: rebasea sobre `origin/main`, sube tu rama, abre el PR, lo mergea con squash, borra la rama remota y deja tu rama local igual a `main`. Sigues trabajando en la misma rama sin hacer nada más.
+`ship.sh` does, in order: rebases onto `origin/main`, pushes your branch, opens the PR, merges it with squash, deletes the remote branch and leaves your local branch equal to `main`. You keep working on the same branch without doing anything else.
 
-Si cambias de tema, cambia el nombre: `git switch -c pastor/ragdoll` justo después de un `ship`.
+If you change topic, change the name: `git switch -c pastor/ragdoll` right after a `ship`.
 
 ## Deploy
 
-Cada merge a `main` despliega automáticamente a producción en **[`https://trytridi.com`](https://trytridi.com)** mediante GitHub Actions y Cloudflare Pages (`.github/workflows/deploy.yml`). Los detalles técnicos viven en [`docs/infra-and-security.md`](docs/infra-and-security.md).
+Every merge to `main` deploys automatically to production at **[`https://trytridi.com`](https://trytridi.com)** through GitHub Actions and Cloudflare Pages (`.github/workflows/deploy.yml`). The technical details live in [`docs/infra-and-security.md`](docs/infra-and-security.md).
 
-## Quién es dueño de qué
+## Who owns what
 
-Cada área vive en su carpeta para que dos personas casi nunca editen el mismo archivo.
+Each area lives in its own folder so two people almost never edit the same file.
 
-| Persona | Área | Carpeta |
+| Person | Area | Folder |
 | --- | --- | --- |
-| Pastor | Física, robot, retargeting y render 3D | `physics/` |
-| Juan | Datos: video y cámara → `PoseClip`; servidor de videos | `data/` |
-| Pastor y Juan | Entrenamiento de la política | `training/` |
-| Juan (antes César, que dejó el equipo en nov 2026) | La app web | `web/` |
-| Ale | Estrategia, pitch, YC | `docs/`, `yc/` |
+| Pastor | Physics, robot, retargeting and 3D render | `physics/` |
+| Juan | Data: video and camera → `PoseClip`; video server | `data/` |
+| Pastor and Juan | Policy training | `training/` |
+| Juan (before: César, who left the team in Nov 2026) | The web app | `web/` |
+| Ale | Strategy, pitch, YC | `docs/`, `yc/` |
 
-## Lo compartido: el contrato
+## What we share: the contract
 
-Lo que une las partes (formato de mensajes, tipos, el esquema de los datos) vive en **un solo lugar** (`docs/contrato.md` y su archivo de tipos cuando exista).
+What joins the parts together (message format, types, the data schema) lives in **a single place** (`docs/contract.md` and its types file once it exists).
 
-- Cambiar el contrato es su **propio** commit, chico, y se entrega con `ship.sh` **antes** del código que lo usa.
-- Se avisa en el grupo: "cambié el contrato: X". El que depende de eso lo recibe en su próximo prompt.
-- Si trabajas sobre algo que otro todavía no entregó, pídele que haga `ship` de lo que tenga, aunque sea incompleto pero sin romper `main`. Mejor eso que copiar su rama.
+- Changing the contract is its **own** small commit, and it is shipped with `ship.sh` **before** the code that uses it.
+- Tell the group: "I changed the contract: X". Whoever depends on it gets it on their next prompt.
+- If you are working on top of something another person has not shipped yet, ask them to `ship` what they have, even if it is incomplete, as long as it does not break `main`. That is better than copying their branch.
 
-## Cuando hay conflicto
+## When there is a conflict
 
-El hook no rebasea si hay conflicto: deja todo como estaba y le avisa al agente. Para resolverlo:
+The hook does not rebase if there is a conflict: it leaves everything as it was and warns the agent. To resolve it:
 
 ```bash
 git rebase origin/main
-# arreglas los archivos en conflicto, conservando lo de los dos
+# you fix the conflicting files, keeping both sides
 git add -A && git rebase --continue
 ```
 
-Con agentes basta con decirle "resuelve el conflicto con main conservando el cambio del otro". Si el conflicto es en la carpeta de otro, pregúntale antes de decidir.
+With agents it is enough to tell it "resolve the conflict with main keeping the other person's change". If the conflict is in someone else's folder, ask them before deciding.
 
-## Si `ship.sh` falla
+## If `ship.sh` fails
 
-Se detiene en el primer error y no borra nada. Arreglas lo que dice y lo vuelves a correr: retoma donde quedó (si el PR ya existe, no abre otro).
+It stops at the first error and deletes nothing. You fix what it says and run it again: it resumes where it stopped (if the PR already exists, it does not open another one).
 
-- **Conflicto al rebasear:** se resuelve igual que arriba y se corre `ship.sh` otra vez.
-- **`gh` sin sesión:** `gh auth login`.
-- **El merge falla** (por ejemplo, porque `main` cambió en ese segundo): vuelves a correr `ship.sh`.
+- **Conflict while rebasing:** resolve it the same way as above and run `ship.sh` again.
+- **`gh` not logged in:** `gh auth login`.
+- **The merge fails** (for example, because `main` changed in that same second): run `ship.sh` again.
 
 ## Commits
 
-- **En inglés, con [conventional commits](https://www.conventionalcommits.org/)**: `feat:`, `fix:`, `docs:`, `refactor:`, `chore:`, con el área entre paréntesis: `feat(physics): ...`, `fix(data): ...`, `docs(pitch): ...`.
-- Los textos para el equipo y la documentación, en español.
-- Cada número mágico lleva su porqué en un comentario o en el README.
+- **In English, with [conventional commits](https://www.conventionalcommits.org/)**: `feat:`, `fix:`, `docs:`, `refactor:`, `chore:`, with the area in parentheses: `feat(physics): ...`, `fix(data): ...`, `docs(pitch): ...`.
+- Texts for the team and the documentation are also in English.
+- Every magic number carries its reason in a comment or in the README.
 
-## Bitácora: el historial con contexto
+## Session log: the history with context
 
-Además de los commits, cada sesión de trabajo deja un archivo en [`docs/bitacora/`](docs/bitacora) con qué se buscaba, qué se hizo, qué funcionó, qué no y qué sigue. El agente lo crea en el primer prompt de la sesión y lo actualiza después de cada prompt (un hook le recuerda cuál es su archivo). Encima de eso:
+Besides the commits, every work session leaves a file in [`docs/log/`](docs/log) with what we were after, what was done, what worked, what did not and what comes next. The agent creates it on the first prompt of the session and updates it after each prompt (a hook reminds it which file is its own). On top of that:
 
-- [`docs/ROADMAP.md`](docs/ROADMAP.md): visión del producto y tablero de tareas por persona (`J-*`, `P-*`, `C-*`, `A-*`).
-- [`docs/estado.md`](docs/estado.md): dónde está cada parte ahora; cada uno edita solo su sección.
-- [`docs/README.md`](docs/README.md): índice de toda la documentación en `docs/`.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): product vision and task board per person (`J-*`, `P-*`, `C-*`, `A-*`).
+- [`docs/status.md`](docs/status.md): where each part is now; each person edits only their own section.
+- [`docs/README.md`](docs/README.md): index of all the documentation in `docs/`.
 
-Reglas y plantilla en [`docs/bitacora/README.md`](docs/bitacora/README.md).
+Rules and template in [`docs/log/README.md`](docs/log/README.md).
 
-## Preparar tu máquina (una vez)
+## Set up your machine (once)
 
-La forma fácil: abre Claude Code en tu carpeta de código y pide `/tridi setup` (la skill vive en `.claude/skills/tridi/`; si todavía no clonaste, pídele a Claude que siga los pasos de abajo). Después, `/tridi estado` te pone al día.
+The easy way: open Claude Code in your code folder and ask for `/tridi setup` (the skill lives in `.claude/skills/tridi/`; if you have not cloned yet, ask Claude to follow the steps below). After that, `/tridi status` catches you up.
 
-A mano:
+By hand:
 
 
-1. Instala `gh`, la terminal de GitHub. En macOS: `brew install gh`. En Windows o Linux: [cli.github.com](https://cli.github.com).
-2. Inicia sesión: `gh auth login` → GitHub.com → SSH → entrar con el navegador.
-3. Acepta la invitación a `juanevillam/tridi` en [github.com/notifications](https://github.com/notifications).
-4. Clona y prepara:
+1. Install `gh`, the GitHub CLI. On macOS: `brew install gh`. On Windows or Linux: [cli.github.com](https://cli.github.com).
+2. Log in: `gh auth login` → GitHub.com → SSH → sign in with the browser.
+3. Accept the invitation to `juanevillam/tridi` at [github.com/notifications](https://github.com/notifications).
+4. Clone and set up:
 
 ```bash
 git clone git@github.com:juanevillam/tridi.git
 cd tridi
 scripts/setup.sh
-git switch -c <nombre>/<tema>
+git switch -c <name>/<topic>
 ```
 
-Abre Claude Code en `tridi/` y acepta confiar en la carpeta, para que corran los hooks. Si tienes al lado `platanus-ideas/` (la investigación previa, privada), el hook también la mantiene al día.
+Open Claude Code in `tridi/` and agree to trust the folder, so the hooks run. If you have `platanus-ideas/` next to it (the earlier research, private), the hook keeps it up to date too.
 
-`setup.sh` revisa que `gh` esté listo y activa en tu clon:
+`setup.sh` checks that `gh` is ready and turns on, in your clone:
 
-- un hook que **bloquea el push directo a `main`** (proteger la rama en GitHub en un repo privado pide GitHub Pro, así que lo cuidamos así);
-- `pull.rebase`, para que los pulls no creen commits de merge;
-- `rerere`, para que git recuerde cómo resolviste un conflicto y no te lo vuelva a preguntar.
+- a hook that **blocks direct pushes to `main`** (protecting the branch on GitHub in a private repo requires GitHub Pro, so we guard it this way);
+- `pull.rebase`, so pulls do not create merge commits;
+- `rerere`, so git remembers how you resolved a conflict and does not ask you again.

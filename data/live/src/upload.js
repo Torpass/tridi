@@ -1,4 +1,4 @@
-// Client for the video server (data/server.py, API in docs/contrato.md): chunked upload with
+// Client for the video server (data/server.py, API in docs/contract.md): chunked upload with
 // retries, then the job's progress until it ends. Works in the browser and in Node 18+.
 
 // A failed chunk is retried up to 4 times, waiting 1, 2, 4 and 8 s: covers a phone switching
@@ -90,7 +90,7 @@ export const firstFrameUrl = (baseUrl, jobId, videoIndex) =>
 /** The finished PoseClip. */
 export const fetchClip = (baseUrl, clipId) => call(`${baseUrl.replace(/\/$/, '')}/clips/${clipId}.json`);
 
-// --- Camera clips and training (docs/contrato.md, "Clips de la cámara y entrenamiento") -----------
+// --- Camera clips and training (docs/contract.md, "Clips de la cámara y entrenamiento") -----------
 
 // The contract asks the web to poll a training every ~2 s: a checkpoint takes minutes.
 const TRAIN_POLL_MS = 2000;

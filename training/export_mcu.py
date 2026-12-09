@@ -240,7 +240,7 @@ def compile_onnx_to_c(onnx_path: Path) -> tuple[str, int, int, float]:
         shapes[k] = arr.shape
 
     const_lines = [
-        "// --- Pesos y constantes extraídos automáticamente del grafo ONNX ---",
+        "// --- Weights and constants extracted automatically from the ONNX graph ---",
         f"#define TRIDI_OBS_DIM {obs_dim}",
         f"#define TRIDI_ACT_DIM {act_dim}",
     ]
@@ -374,7 +374,7 @@ def compile_onnx_to_c(onnx_path: Path) -> tuple[str, int, int, float]:
 
     fn_lines = [
         "",
-        "// Forward pass compilado directamente desde el grafo ONNX (0 asignaciones dinámicas, O(1) SRAM)",
+        "// Forward pass compiled directly from the ONNX graph (0 dynamic allocations, O(1) SRAM)",
         "static inline void tridi_policy_forward(const float* obs, float* ctrl) {",
         *body_lines,
         "}",
@@ -462,7 +462,7 @@ def generate_ino(cfg: HardwareConfig, onnx_path: Path, report: GuardrailReport) 
     trig_c = str(cfg.trig_pin).upper().lstrip("D")
 
     if uses_ext_int:
-        isr_code = f"""// Medición ultrasónica NO BLOQUEANTE por interrupción externa (D{echo_c} -> INT{int(echo_c) - 2})
+        isr_code = f"""// NON-BLOCKING ultrasonic measurement via external interrupt (D{echo_c} -> INT{int(echo_c) - 2})
 volatile unsigned long echoStartUs = 0;
 volatile unsigned int lastEchoDurationUs = 0;
 volatile bool echoNewSample = false;
@@ -481,7 +481,7 @@ void echoISR() {{
         isr_setup = "  attachInterrupt(digitalPinToInterrupt(PIN_ECHO), echoISR, CHANGE);"
     else:
         bit = int(echo_str[1]) if echo_str.startswith("A") else 1
-        isr_code = f"""// Medición ultrasónica NO BLOQUEANTE por Pin Change Interrupt (Puerto C, {echo_str} = PCINT{8 + bit})
+        isr_code = f"""// NON-BLOCKING ultrasonic measurement via Pin Change Interrupt (Port C, {echo_str} = PCINT{8 + bit})
 volatile unsigned long echoStartUs = 0;
 volatile unsigned int lastEchoDurationUs = 0;
 volatile bool echoNewSample = false;
@@ -511,9 +511,9 @@ ISR(PCINT1_vect) {{
 
     servo_header = "#include <Servo.h>\n" if cfg.servo_pin is not None else ""
     servo_decl = (
-        f"const int PIN_SERVO = {cfg.servo_pin};  // SG90 cuello radar (Timer1; ENA/ENB en D{cfg.ena_pin}/D{cfg.enb_pin} Timer0)\n"
+        f"const int PIN_SERVO = {cfg.servo_pin};  // SG90 radar neck (Timer1; ENA/ENB on D{cfg.ena_pin}/D{cfg.enb_pin} Timer0)\n"
         "Servo neckServo;\n"
-        "// Radar no bloqueante: 0 = frente (90 deg), 1 = derecha (25 deg), 2 = frente (90 deg), 3 = izquierda (155 deg)\n"
+        "// Non-blocking radar: 0 = front (90 deg), 1 = right (25 deg), 2 = front (90 deg), 3 = left (155 deg)\n"
         "const int RADAR_ANGLES[4] = { 90, 25, 90, 155 };\n"
         "int radarPhase = 0;\n"
         "unsigned long lastRadarStepMs = 0;\n"
@@ -561,15 +561,15 @@ ISR(PCINT1_vect) {{
 
     return f"""// ============================================================================
 // TRIDI MCU COMPILER (export_mcu.py) — {cfg.name}
-// Origen ONNX: {onnx_path.name} (paridad numérica vs onnxruntime: max_diff = {max_diff:.2e})
-// Guardrails de Hardware Verificados:
+// ONNX source: {onnx_path.name} (numerical parity vs onnxruntime: max_diff = {max_diff:.2e})
+// Verified Hardware Guardrails:
 {mitigations_comment}
 // ============================================================================
 
 #include <Arduino.h>
 #include <math.h>
 {servo_header}
-// --- Pines del puente H L298N ---
+// --- L298N H-bridge pins ---
 const int ENA = {cfg.ena_pin};
 const int IN1 = {cfg.in1_pin};
 const int IN2 = {cfg.in2_pin};
@@ -577,17 +577,17 @@ const int ENB = {cfg.enb_pin};
 const int IN3 = {cfg.in3_pin};
 const int IN4 = {cfg.in4_pin};
 
-// --- Pines del sensor ultrasónico HC-SR04 ---
+// --- HC-SR04 ultrasonic sensor pins ---
 const int PIN_TRIG = {trig_c};
 const int PIN_ECHO = {echo_c};
 
 {servo_decl}
-// --- Calibración Física Sim-to-Real (MuJoCo -> L298N + Motores TT) ---
+// --- Sim-to-Real Physical Calibration (MuJoCo -> L298N + TT Motors) ---
 const float MAX_RADS = {cfg.max_rads:.2f}f;
 const int DEADZONE_PWM = {cfg.deadzone_pwm};
 const int MAX_PWM = {cfg.max_pwm};
 const float RIGHT_MOTOR_TRIM = {cfg.right_motor_trim:.2f}f;
-const unsigned long CONTROL_MS = {control_ms};  // {cfg.control_hz} Hz ({dt_s:.3f} s por paso)
+const unsigned long CONTROL_MS = {control_ms};  // {cfg.control_hz} Hz ({dt_s:.3f} s per step)
 const float STOP_DIST_CM = {cfg.stop_dist_cm}.0f;
 const float CLEAR_DIST_CM = {cfg.clear_dist_cm}.0f;
 
@@ -595,7 +595,7 @@ const float CLEAR_DIST_CM = {cfg.clear_dist_cm}.0f;
 
 {isr_code}
 
-// Dispara un pulso ultrasónico de 10 us sin bloquear el lazo de 50 Hz
+// Fires a 10 us ultrasonic pulse without blocking the 50 Hz loop
 static inline void triggerUltrasonic() {{
   digitalWrite(PIN_TRIG, LOW);
   delayMicroseconds(2);
@@ -604,17 +604,17 @@ static inline void triggerUltrasonic() {{
   digitalWrite(PIN_TRIG, LOW);
 }}
 
-// Convierte velocidad angular física (rad/s de la política ONNX) a PWM compensando zona muerta
+// Converts physical angular velocity (rad/s from the ONNX policy) to PWM, compensating the deadzone
 static inline int radsToPwm(float rads, float trim) {{
   float mag = fabsf(rads) * trim;
-  if (mag < 0.5f) return 0;  // Zona de parada limpia
+  if (mag < 0.5f) return 0;  // Clean stop zone
   float norm = mag / MAX_RADS;
   if (norm > 1.0f) norm = 1.0f;
   int pwm = DEADZONE_PWM + (int)(norm * (float)(MAX_PWM - DEADZONE_PWM));
   return constrain(pwm, 0, 255);
 }}
 
-// Aplica velocidades en rad/s [rueda_izq, rueda_der] al puente H L298N
+// Applies velocities in rad/s [left_wheel, right_wheel] to the L298N H-bridge
 void setMotorsRadS(float leftRadS, float rightRadS) {{
   int pwmL = radsToPwm(leftRadS, 1.0f);
   int pwmR = radsToPwm(rightRadS, RIGHT_MOTOR_TRIM);
@@ -645,7 +645,7 @@ void setMotorsRadS(float leftRadS, float rightRadS) {{
   analogWrite(ENB, pwmR);
 }}
 
-// Estado interno del estimador cinemático y de la política neuronal
+// Internal state of the kinematic estimator and the neural policy
 float filteredDistCm = 60.0f;
 float estYawRad = 0.0f;
 float estYawRateRadS = 0.0f;
@@ -672,7 +672,7 @@ void setup() {{
 void loop() {{
   unsigned long nowMs = millis();
 
-  // 1. Disparo ultrasónico cada 40 ms (25 Hz) sin bloquear
+  // 1. Ultrasonic trigger every 40 ms (25 Hz) without blocking
   if (nowMs - lastSonarMs >= 40) {{
     lastSonarMs = nowMs;
     if (echoNewSample) {{
@@ -688,7 +688,7 @@ void loop() {{
     triggerUltrasonic();
   }}
 {'''
-  // 2. Barrido no bloqueante del cuello servo SG90 (si hay obstáculo cercano explora izq/der sin frenar el loop)
+  // 2. Non-blocking sweep of the SG90 servo neck (if an obstacle is near, it scans left/right without stalling the loop)
   if (filteredDistCm < CLEAR_DIST_CM && (nowMs - lastRadarStepMs >= 180)) {
     lastRadarStepMs = nowMs;
     if (RADAR_ANGLES[radarPhase] == 90) clearanceCenterCm = filteredDistCm;
@@ -701,15 +701,15 @@ void loop() {{
     neckServo.write(90);
   }
 ''' if cfg.servo_pin is not None else ''}
-  // 3. Lazo de control neuronal a {cfg.control_hz} Hz ({control_ms} ms)
+  // 3. Neural control loop at {cfg.control_hz} Hz ({control_ms} ms)
   if (nowMs - lastControlMs >= CONTROL_MS) {{
     lastControlMs = nowMs;
 
-    // Construir vector de observación de {obs_dim} dimensiones idéntico a MuJoCo / Web
+    // Build the {obs_dim}-dimension observation vector, identical to MuJoCo / Web
     float obs[TRIDI_OBS_DIM];
     for (int i = 0; i < TRIDI_OBS_DIM; ++i) obs[i] = 0.0f;
 
-    // Si el camino está despejado, la fase estYawRad avanza suave para patrullar o girar hacia el lado más libre
+    // If the path is clear, the estYawRad phase advances smoothly to patrol or turn toward the freer side
     float steerBias = 0.0f;
 {"    if (filteredDistCm < STOP_DIST_CM) {\n      steerBias = (clearanceLeftCm >= clearanceRightCm) ? 1.25f : -1.25f;\n    }" if cfg.servo_pin is not None else "    if (filteredDistCm < STOP_DIST_CM) {\n      steerBias = 1.15f;\n    }"}
     estYawRad += (estYawRateRadS + steerBias) * {dt_s:.4f}f;
@@ -721,20 +721,20 @@ void loop() {{
     float ctrl[TRIDI_ACT_DIM];
     tridi_policy_forward(obs, ctrl);
 
-    // Modulación reactiva de seguridad ante obstáculos cercanos
+    // Reactive safety modulation for nearby obstacles
     if (filteredDistCm < STOP_DIST_CM) {{
       float turnDir = (steerBias >= 0.0f) ? 1.0f : -1.0f;
       ctrl[0] = -11.5f * turnDir;
       ctrl[1] = 11.5f * turnDir;
     }} else if (filteredDistCm >= CLEAR_DIST_CM) {{
-      // Avance crucero asistido por la política neuronal
+      // Cruise forward assisted by the neural policy
       ctrl[0] = 0.65f * MAX_RADS + 0.35f * ctrl[0];
       ctrl[1] = 0.65f * MAX_RADS + 0.35f * ctrl[1];{neck_cruise_update}
     }}
 
     setMotorsRadS(ctrl[0], ctrl[1]);
 
-    // Actualizar odometría interna para el siguiente paso de 20 ms
+    // Update internal odometry for the next 20 ms step
     prevCtrl[0] = ctrl[0];
     prevCtrl[1] = ctrl[1];{prev_neck_update}
     estVxMS = 0.033f * 0.5f * (ctrl[0] + ctrl[1]);
@@ -769,9 +769,9 @@ def main() -> None:
     ino_code = generate_ino(cfg, onnx_path, report)
     if args.out is None:
         if args.preset == "luigi_lab4":
-            out_path = ROOT / "physics" / "models" / "luigi_lab4" / "firmware" / "LAB4_Tridi_Autonomo.ino"
+            out_path = ROOT / "physics" / "models" / "luigi_lab4" / "firmware" / "LAB4_Tridi_Autonomous.ino"
         else:
-            out_path = ROOT / "physics" / "models" / "luigi_lab3" / "firmware" / "robot_gestos_onnx.ino"
+            out_path = ROOT / "physics" / "models" / "luigi_lab3" / "firmware" / "robot_gestures_onnx.ino"
     else:
         out_path = args.out
 

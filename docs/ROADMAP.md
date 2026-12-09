@@ -1,39 +1,39 @@
-# Roadmap Ejecutivo y Estado del Producto — Tridi (Diciembre 2026)
+# Executive Roadmap and Product Status — Tridi (December 2026)
 
-> **Para leer en 3 minutos:** Este es el documento principal de estado de **Tridi (`juanevillam/tridi`)**. Resume cómo funciona nuestro ecosistema sobre **1 motor físico compartido (`MuJoCo` Python + WebAssembly)** y **3 verticales de negocio** (Humanoides, Robots/Mecatrónica y Plantas Industriales P&ID), qué está desplegado hoy en producción (`trytridi.com`) y qué tareas tiene asignadas cada integrante (**Juan, Pastor y Ale**; César dejó el equipo en noviembre de 2026).
-> Para detalles de implementación a nivel de código, pines o infraestructura, consulta los manuales de Capa 2 en [`docs/architecture-and-sim2real.md`](architecture-and-sim2real.md) y [`docs/infra-and-security.md`](infra-and-security.md).
-
----
-
-## 1. Reglas de Oro del Ecosistema y las 3 Verticales de Tridi
-
-1. **Un solo motor físico, tres verticales claramente separadas en producto y UI:**
-   - **Vertical 1 · Robótica Humanoide (`Unitree G1` / `H1`):** Su entrada es **video humano** (`#/live` cámara en vivo / teléfono por QR o `#/upload` archivo `.mp4`). Entrega el dataset físico y la política `ONNX` en `#/delivery`.
-   - **Vertical 2 · Rovers Autónomos y Mecatrónica (`luigi_lab3` / `luigi_lab4`):** Su entrada son **mallas CAD 3D (`.stl`) + código `.ino`** en `#/assembler`. Audita conflictos de timers/interrupciones (`Timer1` vs `<Servo.h>`, `pulseIn` de `47,1 ms` → `ISR < 4 µs`) y entrega firmware C99 determinista sin memoria dinámica (`training/export_mcu.py`).
-   - **Vertical 3 · Plantas Industriales y Celdas PLC (`factory_cell` / `P&ID .dxf & .pdf`):** Validada con el **Ing. José González (ZAKA, C.A. / Rockwell Automation)** ([`docs/reunion-zaka.md`](reunion-zaka.md)). Su entrada es el plano **P&ID de AutoCAD (`.dxf` o `.pdf` vectorial)** en `#/assembler` y entrega en orden estricto de valor industrial: **1. Documentación de Ingeniería `ISA-5.1 / ISA-88` (`FDS` + `.csv` I/O + PDF)**, **2. Simulación 3D interactiva en MuJoCo**, y **3. Archivo plano de bloques tipo "Lego" para PLC** (`Siemens TIA Portal .scl` y `Rockwell Studio 5000 .L5K`).
-2. **Principio de Arquitectura (`mus3o`): *"La IA razona la topología; el código determinista ensambla la física y el control"*:**
-   - Ningún LLM inventa números flotantes de un XML de MuJoCo ni escribe directo registros críticos de un PLC o Arduino. La IA o el parser lee el input (video, `.stl` o `.dxf`), produce un grafo semántico validado contra nuestros catálogos (`physics/components/catalog.json` e `isa_standard.json`), y nuestros ensambladores deterministas (`assembler.js`, `pid_assembler.js`, `export_mcu.py`, `export_plc.py`) compilan el XML, la documentación `ISA-5.1` y el código de control con paridad numérica comprobada (`max_abs_diff < 1e-5`).
-3. **Estándar Visual de Laboratorio (`trytridi.com`):**
-   - Todas las simulaciones en `#/simulations` (`Unitree G1`, `Rover Luigi v1`, `Rover Luigi v2`, `Industrial Cell`) corren dentro de entornos 3D de planta/laboratorio con iluminación física, **tags 3D proyectados en tiempo real sobre cada actuador/sensor** y una **barra narradora en vivo de 4 etapas** que explica qué está decidiendo la política en cada instante.
-4. **Frontera Estricta de Privacidad (`yc/`):**
-   - La carpeta [`yc/`](../yc/README.md) vive exclusivamente en el repositorio privado `juanevillam/tridi` y jamás se sube a ningún mirror público.
+> **A 3-minute read:** This is the main status document of **Tridi (`juanevillam/tridi`)**. It summarizes how our ecosystem works on **1 shared physics engine (`MuJoCo` Python + WebAssembly)** and **3 business verticals** (Humanoids, Robots/Mechatronics and P&ID Industrial Plants), what is deployed in production today (`trytridi.com`), and which tasks each team member has (**Juan, Pastor and Ale**; César left the team in November 2026).
+> For implementation details at the level of code, pins or infrastructure, see the Layer 2 manuals in [`docs/architecture-and-sim2real.md`](architecture-and-sim2real.md) and [`docs/infra-and-security.md`](infra-and-security.md).
 
 ---
 
-## 2. Estado Actual de las Superficies y Verticales en Producción
+## 1. Golden Rules of the Ecosystem and Tridi's 3 Verticals
 
-| Superficie / Vertical | Estado Hoy (Noviembre 2026) | Manual Técnico (Capa 2) |
+1. **One physics engine, three verticals clearly separated in product and UI:**
+   - **Vertical 1 · Humanoid Robotics (`Unitree G1` / `H1`):** Its input is **human video** (`#/live` live camera / phone via QR, or `#/upload` `.mp4` file). It delivers the physical dataset and the `ONNX` policy in `#/delivery`.
+   - **Vertical 2 · Autonomous Rovers and Mechatronics (`luigi_lab3` / `luigi_lab4`):** Its input is **3D CAD meshes (`.stl`) + `.ino` code** in `#/assembler`. It audits timer/interrupt conflicts (`Timer1` vs `<Servo.h>`, `pulseIn` of `47,1 ms` → `ISR < 4 µs`) and delivers deterministic C99 firmware with no dynamic memory (`training/export_mcu.py`).
+   - **Vertical 3 · Industrial Plants and PLC Cells (`factory_cell` / `P&ID .dxf & .pdf`):** Validated with **Eng. José González (ZAKA, C.A. / Rockwell Automation)** ([`docs/zaka-meeting.md`](zaka-meeting.md)). Its input is the **AutoCAD P&ID drawing (`.dxf` or vector `.pdf`)** in `#/assembler`, and it delivers in strict order of industrial value: **1. `ISA-5.1 / ISA-88` Engineering Documentation (`FDS` + `.csv` I/O + PDF)**, **2. Interactive 3D simulation in MuJoCo**, and **3. Flat file of "Lego"-style blocks for the PLC** (`Siemens TIA Portal .scl` and `Rockwell Studio 5000 .L5K`).
+2. **Architecture Principle (`mus3o`): *"AI reasons about the topology; deterministic code assembles the physics and the control"*:**
+   - No LLM invents floating-point numbers for a MuJoCo XML or writes critical registers of a PLC or Arduino directly. The AI or the parser reads the input (video, `.stl` or `.dxf`), produces a semantic graph validated against our catalogs (`physics/components/catalog.json` and `isa_standard.json`), and our deterministic assemblers (`assembler.js`, `pid_assembler.js`, `export_mcu.py`, `export_plc.py`) compile the XML, the `ISA-5.1` documentation and the control code with verified numeric parity (`max_abs_diff < 1e-5`).
+3. **Lab Visual Standard (`trytridi.com`):**
+   - All simulations in `#/simulations` (`Unitree G1`, `Rover Luigi v1`, `Rover Luigi v2`, `Industrial Cell`) run inside 3D plant/lab environments with physical lighting, **3D tags projected in real time onto each actuator/sensor**, and a **4-stage live narrator bar** that explains what the policy is deciding at each moment.
+4. **Strict Privacy Boundary (`yc/`):**
+   - The [`yc/`](../yc/README.md) folder lives only in the private repository `juanevillam/tridi` and is never pushed to any public mirror.
+
+---
+
+## 2. Current Status of the Surfaces and Verticals in Production
+
+| Surface / Vertical | Status Today (November 2026) | Technical Manual (Layer 2) |
 | :--- | :--- | :--- |
-| **Infraestructura & Dominio (`trytridi.com`)** | **100% Operativo.** Cloudflare Pages (`tridi-18p.pages.dev`) con deploy automático desde `main`, SSL `Full (Strict)`, TLS 1.3, HSTS `max-age=31536000; includeSubDomains; preload`, `SPF -all`, `DMARC p=reject`, Google Search Console verificado y WAF activo. | [`docs/infra-and-security.md`](infra-and-security.md) |
-| **Landing, Verticales y Navegación (`/`, `/humanoids`, `/rovers`, `/industrial`, `/electronics`, `/milestones`)** | **100% Operativo** *(en `main`: `#/` + `#/milestones`; en `juan/studio-overhaul` cambios locales completos sin commit/merge, pendiente de revisión de Juan y `scripts/ship.sh`)*. **En `/`:** abre con Humanoides (`Unitree G1` con `g1-stand` recto), selector de plataforma (`.hero-platforms`), entorno 3D procedural "Año 10000" (`world*.js`, cielo abierto y luminarias 3D sin `.glb`), modo **Tridi Gym** *White-Chamber* (`--gym-wash`), piso radial/hexagonal de telemetría, vector de empuje holográfico (`100–500 N`), **Telemetry Redeploy v2** en 4 fases y pose interactiva en `#policy` (`g1-bailar`/`g1-saludar`, SLERP + `dex3.js` diferido). **Landings dedicadas por vertical (`web/src/screens/vertical.js`):** `/humanoids`, `/rovers` (`luigi_lab3`/`luigi_lab4` + galería CAD/hardware), `/industrial` (`factory_cell` + `Assembler`) y `/electronics` (preview `"Próximamente"`). **Navegación unificada y rutas limpias (`web/src/navigation.js`, `web/src/router.js`):** dos secciones explícitas (`Verticales` + `Herramientas de Studio`) en topbar, cierre (`Hardware is here`) y footer; History API con redirección automática desde `#/...`, anclas `#capture`/`#gym`/`#policy` preservadas, fallback SPA nativo en Vite/Cloudflare Pages (`base: '/'`, `appType: 'spa'`) y **167/167 PASS** en E2E headless Chrome (Tiers 1–5) + **Case Studies** (`/milestones`). | [`docs/architecture-and-sim2real.md`](architecture-and-sim2real.md) |
-| **Estudio de Simulaciones 3D (`/simulations`)** | **100% Operativo.** Soporta los 4 modelos físicos en orden lógico (`Unitree G1`, `Rover Luigi v1 — Lab 3`, `Rover Luigi v2 — Lab 4`, `Industrial Cell`), todos con entorno 3D de bahía/laboratorio/planta, etiquetas 3D flotantes de telemetría proyectadas desde coordenadas MuJoCo y narrador en vivo de 4 pasos. | [`docs/architecture-and-sim2real.md`](architecture-and-sim2real.md) |
-| **Vertical 1: Humanoides (`data/` + `physics/` + `training/`)** | **100% Operativo.** Captura 2.0 (`GVHMR` cuerpo `smplx_*` + `spine` `[3,6,9,12]` + `WiLoR` manos 3D de 21 puntos), retargeting `< 3,2 cm` con lectura directa `smplx_body_pose`/`smplx_global_orient`, overlays 2D (`2×21` manos + cabeza minimalista), toggle **"Manos (+42 pts)"** en `/camera`, hook físico de dedos `createHandActuatorHook` (`Dex3`/`Inspire` `43`/`51` DoF manteniendo `nu = 29`), 9 políticas ONNX (`g1-stand` recto `< 0,5°` y `4/4` empujones `250 N`, `g1-walk`, `g1-run`, `g1-jacks`, `g1-saludar`, `g1-dedos`, `g1-bailar`, `g1-frente`, `g1-sentarse`, `h1-walk`), entrenamiento multi-clip (`training/multiclip.py`) e investigaciones (`docs/investigacion-*.md`). | [`docs/architecture-and-sim2real.md`](architecture-and-sim2real.md) |
-| **Vertical 2: Rovers & Mecatrónica (`luigi_lab3` y `luigi_lab4`)** | **100% Operativo.** Catálogo de 14 componentes con escenas 3D aisladas (`physics/components/catalog.json`), gemelos digitales `luigi_lab3` (`nq=9, nu=2`) y `luigi_lab4` (`nq=10, nu=3` con cuello servo SG90 y cono ultrasónico dinámico), política `luigi-lab4.onnx` (`2.353 B`) y compilador `ONNX → C99 / Arduino (.ino)` (`training/export_mcu.py`) con paridad `0.00e+00`. | [`docs/caso-luigi-sim2real.md`](caso-luigi-sim2real.md) |
-| **Vertical 3: Plantas Industriales & P&ID (`/assembler`)** | **100% Operativo (Híbrido OpenRouter + PDFs Escaneados + Esquema 2D Interactivo).** Flujo comercial de 2 pasos (*Subir plano → Recibir documento*), catálogo `ISA-5.1` (`isa_standard.json`, 16 clases + alias reales de planta + nombre e I/O derivados de las letras ISA-5.1 para cualquier otro tag + bloques con atributos `FUNCION + LAZO` de los planos VEPICA/PDVSA de ZAKA, leídos desde `.dwg` convertido a `.dxf`), extractor híbrido para `.dxf`, `.pdf` (vectorial y escaneado con rasterizador lazy `pdfjs-dist` + soporte multipágina) e imágenes `.png`/`.jpg`/`.webp` (`functions/api/pid-analyze.js` + `physics/src/pid_schema.js`, 1 llamada `json_schema` a `anthropic/claude-haiku-5.5` con respaldo `google/gemini-3.1-flash-lite` (antes `google/gemini-2.5-flash`, retirado en dic 2026; cifras medidas con ese modelo): **\$0.0085/imagen** en `3.5 s` y **\$0.0030/DXF** en `3.1 s`, fallback offline `\$0` para DXF/PDF), esquema 2D SVG dinámico ANSI/ISA-5.1 (`physics/src/pid_diagram.js`) sincronizado bidireccionalmente con clic de tags en la tabla `I/O Schedule` y exportación de **1. FDS `ISA-5.1 / ISA-88` (PDF + `.csv` I/O)**, **2. Escena 3D MuJoCo** y **3. PLC `.scl` / `.L5K`**. | [`docs/reunion-zaka.md`](reunion-zaka.md) · [`docs/plan-v4-industrial-y-verticales.md`](plan-v4-industrial-y-verticales.md) |
+| **Infrastructure & Domain (`trytridi.com`)** | **100% Operational.** Cloudflare Pages (`tridi-18p.pages.dev`) with automatic deploy from `main`, SSL `Full (Strict)`, TLS 1.3, HSTS `max-age=31536000; includeSubDomains; preload`, `SPF -all`, `DMARC p=reject`, Google Search Console verified, and WAF active. | [`docs/infra-and-security.md`](infra-and-security.md) |
+| **Landing, Verticals and Navigation (`/`, `/humanoids`, `/rovers`, `/industrial`, `/electronics`, `/milestones`)** | **100% Operational** *(on `main`: `#/` + `#/milestones`; on `juan/studio-overhaul` complete local changes without commit/merge, pending Juan's review and `scripts/ship.sh`)*. **On `/`:** it opens with Humanoids (`Unitree G1` with `g1-stand` upright), platform selector (`.hero-platforms`), procedural "Year 10000" 3D environment (`world*.js`, open sky and 3D light fixtures without `.glb`), **Tridi Gym** *White-Chamber* mode (`--gym-wash`), radial/hexagonal telemetry floor, holographic push vector (`100–500 N`), 4-phase **Telemetry Redeploy v2**, and interactive pose in `#policy` (`g1-bailar`/`g1-saludar`, SLERP + deferred `dex3.js`). **Dedicated landings per vertical (`web/src/screens/vertical.js`):** `/humanoids`, `/rovers` (`luigi_lab3`/`luigi_lab4` + CAD/hardware gallery), `/industrial` (`factory_cell` + `Assembler`) and `/electronics` (`"Coming soon"` preview). **Unified navigation and clean routes (`web/src/navigation.js`, `web/src/router.js`):** two explicit sections (`Verticals` + `Studio Tools`) in the top bar, closing section (`Hardware is here`) and footer; History API with automatic redirect from `#/...`, `#capture`/`#gym`/`#policy` anchors preserved, native SPA fallback on Vite/Cloudflare Pages (`base: '/'`, `appType: 'spa'`), and **167/167 PASS** in headless Chrome E2E (Tiers 1–5) + **Case Studies** (`/milestones`). | [`docs/architecture-and-sim2real.md`](architecture-and-sim2real.md) |
+| **3D Simulations Studio (`/simulations`)** | **100% Operational.** It supports the 4 physical models in logical order (`Unitree G1`, `Rover Luigi v1 — Lab 3`, `Rover Luigi v2 — Lab 4`, `Industrial Cell`), all with a 3D bay/lab/plant environment, floating 3D telemetry labels projected from MuJoCo coordinates, and a 4-step live narrator. | [`docs/architecture-and-sim2real.md`](architecture-and-sim2real.md) |
+| **Vertical 1: Humanoids (`data/` + `physics/` + `training/`)** | **100% Operational.** Capture 2.0 (`GVHMR` body `smplx_*` + `spine` `[3,6,9,12]` + `WiLoR` 21-point 3D hands), retargeting `< 3,2 cm` reading `smplx_body_pose`/`smplx_global_orient` directly, 2D overlays (`2×21` hands + minimalist head), **"Manos (+42 pts)"** ("Hands (+42 pts)") toggle in `/camera`, physical finger hook `createHandActuatorHook` (`Dex3`/`Inspire` `43`/`51` DoF keeping `nu = 29`), 9 ONNX policies (`g1-stand` upright `< 0,5°` and `4/4` pushes of `250 N`, `g1-walk`, `g1-run`, `g1-jacks`, `g1-saludar`, `g1-dedos`, `g1-bailar`, `g1-frente`, `g1-sentarse`, `h1-walk`), multi-clip training (`training/multiclip.py`), and research (`docs/investigacion-*.md`). | [`docs/architecture-and-sim2real.md`](architecture-and-sim2real.md) |
+| **Vertical 2: Rovers & Mechatronics (`luigi_lab3` and `luigi_lab4`)** | **100% Operational.** Catalog of 14 components with isolated 3D scenes (`physics/components/catalog.json`), digital twins `luigi_lab3` (`nq=9, nu=2`) and `luigi_lab4` (`nq=10, nu=3` with SG90 servo neck and dynamic ultrasonic cone), `luigi-lab4.onnx` policy (`2.353 B`), and `ONNX → C99 / Arduino (.ino)` compiler (`training/export_mcu.py`) with parity `0.00e+00`. | [`docs/luigi-sim2real-case.md`](luigi-sim2real-case.md) |
+| **Vertical 3: Industrial Plants & P&ID (`/assembler`)** | **100% Operational (Hybrid OpenRouter + Scanned PDFs + Interactive 2D Schematic).** 2-step commercial flow (*Upload drawing → Receive document*), `ISA-5.1` catalog (`isa_standard.json`, 16 classes + real plant aliases + name and I/O derived from the ISA-5.1 letters for any other tag + blocks with `FUNCION + LAZO` attributes from ZAKA's VEPICA/PDVSA drawings, read from `.dwg` converted to `.dxf`), hybrid extractor for `.dxf`, `.pdf` (vector and scanned, with lazy `pdfjs-dist` rasterizer + multipage support) and `.png`/`.jpg`/`.webp` images (`functions/api/pid-analyze.js` + `physics/src/pid_schema.js`, 1 `json_schema` call to `anthropic/claude-haiku-5.5` with fallback `google/gemini-3.1-flash-lite` (previously `google/gemini-2.5-flash`, retired in Dec 2026; figures measured with that model): **\$0.0085/image** in `3.5 s` and **\$0.0030/DXF** in `3.1 s`, offline fallback `\$0` for DXF/PDF), dynamic ANSI/ISA-5.1 SVG 2D schematic (`physics/src/pid_diagram.js`) synced both ways with tag clicks in the `I/O Schedule` table, and export of **1. FDS `ISA-5.1 / ISA-88` (PDF + `.csv` I/O)**, **2. MuJoCo 3D Scene** and **3. PLC `.scl` / `.L5K`**. | [`docs/zaka-meeting.md`](zaka-meeting.md) · [`docs/plan-v4-industrial-and-verticals.md`](plan-v4-industrial-and-verticals.md) |
 
 ---
 
-## 3. Cómo se Conectan las Superficies y el Motor Físico (Diagrama ASCII)
+## 3. How the Surfaces and the Physics Engine Connect (ASCII Diagram)
 
 ```text
                       ┌──────────────────────────────────────────────────────────┐
@@ -43,68 +43,68 @@
                       └─────────────┬──────────────────────────┬─────────────────┘
                                     │                          │
         ┌───────────────────────────▼──────┐            ┌──────▼───────────────────────────────┐
-        │   VERTICAL 1: HUMANOIDES         │            │   VERTICALES 2 & 3: CAD / P&ID       │
+        │   VERTICAL 1: HUMANOIDS          │            │   VERTICALS 2 & 3: CAD / P&ID        │
         │   (#/live · #/upload · #/delivery)│            │   (#/assembler · Factory Assembler)  │
-        │   • Input: Video celular / QR    │            │   • Modo A: Planos P&ID (.dxf)       │
-        │   • Captura 2.0 (GVHMR + WiLoR)  │            │     → Grafo ISA-5.1 (isa_standard)   │
-        │   • PoseClip v2 → RobotMotion    │            │   • Modo B: Mallas CAD (.stl) + .ino │
-        └───────────────────────────┬──────┘            │     → Catálogo 14 comp. (catalog)    │
+        │   • Input: Phone video / QR      │            │   • Mode A: P&ID drawings (.dxf)     │
+        │   • Capture 2.0 (GVHMR + WiLoR)  │            │     → ISA-5.1 graph (isa_standard)   │
+        │   • PoseClip v2 → RobotMotion    │            │   • Mode B: CAD meshes (.stl) + .ino │
+        └───────────────────────────┬──────┘            │     → 14-comp. catalog (catalog)     │
                                     │                   └──────┬───────────────────────────────┘
                                     ▼                          ▼
                       ┌──────────────────────────────────────────────────────────┐
-                      │         MOTOR FÍSICO COMPARTIDO (MuJoCo + PPO RL)        │
-                      │   • WebAssembly a 500 Hz en navegador + Three.js 60 fps  │
-                      │   • Entornos 3D con Tags Flotantes + Narrador en Vivo    │
-                      │   • Entrenamiento PPO / DeepMimic a 50 Hz en Python      │
+                      │        SHARED PHYSICS ENGINE (MuJoCo + PPO RL)           │
+                      │   • WebAssembly at 500 Hz in browser + Three.js 60 fps   │
+                      │   • 3D Environments with Floating Tags + Live Narrator   │
+                      │   • PPO / DeepMimic training at 50 Hz in Python          │
                       └──────┬──────────────────────────┬───────────────────┬────┘
                              │                          │                   │
               ┌──────────────▼─────────┐   ┌────────────▼───────────┐   ┌───▼────────────────────────┐
-              │ Entregable Humanoides  │   │ Entregable Mecatrónica │   │ Entregable Planta / PLC    │
-              │ • policy.onnx (265 KB) │   │ • export_mcu.py        │   │ • 1. Docs FDS ISA-5.1 (.md)│
-              │ • motion.json          │   │ • Firmware C99 (.ino)  │   │ • 2. Escena 3D MuJoCo (.xml│
-              │ • dataset.zip (#/deliv)│   │ • Paridad < 1e-5       │   │ • 3. PLC (.scl / .L5K)     │
+              │ Humanoid Deliverable   │   │ Mechatronics Deliv.    │   │ Plant / PLC Deliverable    │
+              │ • policy.onnx (265 KB) │   │ • export_mcu.py        │   │ • 1. FDS Docs ISA-5.1 (.md)│
+              │ • motion.json          │   │ • C99 firmware (.ino)  │   │ • 2. MuJoCo 3D scene (.xml)│
+              │ • dataset.zip (#/deliv)│   │ • Parity < 1e-5        │   │ • 3. PLC (.scl / .L5K)     │
               └────────────────────────┘   └────────────────────────┘   └────────────────────────────┘
 ```
 
 ---
 
-## 4. Tablero de Tareas Pendientes por Vertical (Solo To-Dos)
+## 4. Pending Task Board by Vertical (To-Dos Only)
 
-> Reorganizado el **8 de diciembre de 2026**: por vertical + compartido (antes iba por persona). Cada tarea dice su dueño. Las completadas viven en [`docs/estado.md`](estado.md) y en [`docs/bitacora/`](bitacora/). **Prioridad: Industrial** (venta a ZAKA, C.A., Venezuela); las otras verticales avanzan en paralelo.
+> Reorganized on **December 8, 2026**: by vertical + shared (it used to be by person). Each task names its owner. Completed tasks live in [`docs/status.md`](status.md) and in [`docs/log/`](log/). **Priority: Industrial** (sale to ZAKA, C.A., Venezuela); the other verticals move forward in parallel.
 
-### 🏭 Industrial (prioridad) — P&ID → FDS ISA-5.1 + 3D + PLC
+### 🏭 Industrial (priority) — P&ID → FDS ISA-5.1 + 3D + PLC
 
-- [x] **`J-Ship` · Juan · Publicado (8 dic, `8ab2c58` → `b1dc640`):** visor P&ID a escala de planta, DWG VEPICA/PDVSA (Horno 121 tags, Intercambiadores 16), defensas de costo de OpenRouter y cambio al modelo `anthropic/claude-haiku-5.5` (el anterior fue retirado).
-- [ ] **`J-9` · Juan · Narrativa de control y matriz causa-efecto según el proceso real:** con IA (producción, 8 dic) la narrativa ya es de horno; sin IA (local o si OpenRouter falla) cae en una plantilla de batching falsa para un horno. Derivarlas de los lazos leídos (`TIC` + `TAHH` + `SDV` → pasos y disparos del horno). Detalle en [`industrial-calidad-y-escala.md`](industrial-calidad-y-escala.md) §1.
-- [ ] **`J-10` · Juan · Topología real:** unir `LINE`/`LWPOLYLINE` a los símbolos por geometría en lugar de encadenar tags de izquierda a derecha (hoy el HUD lo declara como "conexiones inferidas").
-- [ ] **`J-11` · Juan · FDS por capas para planos grandes:** resumen de 1 página + un capítulo por lazo + tablas completas como anexos CSV/Excel (449 tags hoy ≈ 32 páginas de tabla plana).
-- [ ] **`J-12` · Juan · Juego de hojas = proyecto:** subir varias hojas, unir tags repetidos y resolver flechas de continuación (así llega una planta completa).
-- [ ] **`J-8` · Juan · Aceptar `.dwg` directo en el Assembler — decidido (8 dic): conversión en el servidor.** `POST /convert/dwg` en `data/server.py` llama a `dwg2dxf` (LibreDWG) como programa aparte, devuelve el `.dxf` y borra el archivo; el navegador sigue con el parser de siempre. Sin GPL en la web, US$0. La pantalla avisa que el plano sale al servidor y, si el servidor no responde, pide `.dxf`/`.pdf`. Comparativa en §3 de [`industrial-calidad-y-escala.md`](industrial-calidad-y-escala.md).
-- [x] **`P-1` · Pastor + Juan · `OPENROUTER_API_KEY` en Cloudflare Pages (`tridi`)**: activa en producción (confirmado el 8 dic con `GET /api/pid-analyze` → `configured: true`, sin gastar). Reglas para probar sin quemar cuota en [`infra-and-security.md`](infra-and-security.md) §9.
-- [ ] **`P-3` · Pastor · Cuenta de OpenRouter:** ponerle un *credit limit* (~US$10) a la llave de Tridi y revisar **Activity** por llamadas ajenas. (La caída de la IA del 8 dic no era la llave: OpenRouter retiró `google/gemini-2.5-flash`; ya se cambió a `anthropic/claude-haiku-5.5` con respaldo.)
-- [ ] **`P-4` · Pastor · `sanitizeAiPidSpec` reclasifica tags reales:** con los nodos del Horno devuelve `ZIC-1806G` como `TK-1806G` y `FV` con `sourceLabel` `XV 1806G`, y en la matriz causa-efecto con IA pone `FV-1806G` como tag de todas las filas. Debe respetar el tag y la clase que ya verificó el parser.
-- [ ] **`P-2` · Pastor · Plano en 3D desde el plano subido + escena multi-silo (22 silos → 6 empacadoras):** conectar "Abrir simulación 3D" al XML MuJoCo compilado del plano cargado. *Pastor lo está iterando en su viaje (audio del 3 dic).*
-- [ ] **`A-1` · Ale · Segunda sesión con el Ing. José González (ZAKA)** con sus planos reales (`0713(HAR)`, Horno F-404-G, Intercambiadores E-101) corriendo en `#/assembler`.
-- [ ] **`A-3` · Ale (+ Juan prepara el paquete) · Validación externa del FDS por un ingeniero de instrumentación y control independiente de ZAKA**, con rúbrica (tags, nombres, I/O, narrativa, ¿lo firmaría como borrador?). Mostrarlo **después** de `J-9` y `J-10`.
-- [ ] **`A-2` · Ale + Pastor · Unit economics** del reconocimiento IA/VLM por plano dentro del modelo SaaS *Pay-per-Compute*.
+- [x] **`J-Ship` · Juan · Shipped (Dec 8, `8ab2c58` → `b1dc640`):** plant-scale P&ID viewer, VEPICA/PDVSA DWGs (Furnace 121 tags, Heat Exchangers 16), OpenRouter cost defenses, and switch to the `anthropic/claude-haiku-5.5` model (the previous one was retired).
+- [ ] **`J-9` · Juan · Control narrative and cause-and-effect matrix based on the real process:** with AI (production, Dec 8) the narrative is already about a furnace; without AI (local, or if OpenRouter fails) it falls back to a batching template, which is wrong for a furnace. Derive them from the loops that were read (`TIC` + `TAHH` + `SDV` → furnace steps and trips). Details in [`industrial-quality-and-scale.md`](industrial-quality-and-scale.md) §1.
+- [ ] **`J-10` · Juan · Real topology:** join `LINE`/`LWPOLYLINE` to the symbols by geometry instead of chaining tags from left to right (today the HUD labels them as "inferred connections").
+- [ ] **`J-11` · Juan · Layered FDS for large drawings:** 1-page summary + one chapter per loop + full tables as CSV/Excel appendices (449 tags today ≈ 32 pages of flat table).
+- [ ] **`J-12` · Juan · Sheet set = project:** upload several sheets, merge repeated tags and resolve continuation arrows (this is how a full plant arrives).
+- [ ] **`J-8` · Juan · Accept `.dwg` directly in the Assembler — decided (Dec 8): conversion on the server.** `POST /convert/dwg` in `data/server.py` calls `dwg2dxf` (LibreDWG) as a separate program, returns the `.dxf` and deletes the file; the browser keeps using the usual parser. No GPL on the web, US$0. The screen warns that the drawing goes to the server and, if the server does not respond, asks for `.dxf`/`.pdf`. Comparison in §3 of [`industrial-quality-and-scale.md`](industrial-quality-and-scale.md).
+- [x] **`P-1` · Pastor + Juan · `OPENROUTER_API_KEY` in Cloudflare Pages (`tridi`)**: active in production (confirmed on Dec 8 with `GET /api/pid-analyze` → `configured: true`, without spending). Rules for testing without burning quota in [`infra-and-security.md`](infra-and-security.md) §9.
+- [ ] **`P-3` · Pastor · OpenRouter account:** set a *credit limit* (~US$10) on Tridi's key and check **Activity** for calls that are not ours. (The AI outage on Dec 8 was not the key: OpenRouter retired `google/gemini-2.5-flash`; it was already switched to `anthropic/claude-haiku-5.5` with a fallback.)
+- [ ] **`P-4` · Pastor · `sanitizeAiPidSpec` reclassifies real tags:** with the Furnace nodes it returns `ZIC-1806G` as `TK-1806G` and `FV` with `sourceLabel` `XV 1806G`, and in the AI cause-and-effect matrix it puts `FV-1806G` as the tag of every row. It must respect the tag and class the parser already verified.
+- [ ] **`P-2` · Pastor · 3D plant from the uploaded drawing + multi-silo scene (22 silos → 6 packing machines):** connect "Open 3D simulation" to the MuJoCo XML compiled from the loaded drawing. *Pastor is iterating on it during his trip (audio from Dec 3).*
+- [ ] **`A-1` · Ale · Second session with Eng. José González (ZAKA)** with his real drawings (`0713(HAR)`, Furnace F-404-G, Heat Exchangers E-101) running in `#/assembler`.
+- [ ] **`A-3` · Ale (+ Juan prepares the package) · External validation of the FDS by an instrumentation and control engineer independent from ZAKA**, with a rubric (tags, names, I/O, narrative, would they sign it as a draft?). Show it **after** `J-9` and `J-10`.
+- [ ] **`A-2` · Ale + Pastor · Unit economics** of AI/VLM recognition per drawing within the *Pay-per-Compute* SaaS model.
 
-### 🤖 Humanoides — video → política ONNX
+### 🤖 Humanoids — video → ONNX policy
 
-- [ ] **`J-13` · Juan · Lag de la cámara del teléfono por QR:** medir primero. Hipótesis sin medir: HTTP cada 100 ms por el túnel de Cloudflare + long-polling + un jitter buffer que usa el peor retraso de los últimos 2 s (`data/relay.py`, `data/live/src/relay.js`, `web/src/screens/phone.js`). Luego WebSocket, o WebRTC si el teléfono y la computadora están en la misma red.
-- [ ] **`J-14` · Juan · Landing `/` en un iPhone real:** el arreglo de `100lvh`/`100dvh` está verificado en emulación 390×844 (tarjetas terminan en y = 820, siguiente capítulo en 844), pero la emulación no reproduce la barra dinámica de Safari.
+- [ ] **`J-13` · Juan · Phone camera lag via QR:** measure first. Unmeasured hypothesis: HTTP every 100 ms through the Cloudflare tunnel + long-polling + a jitter buffer that uses the worst delay of the last 2 s (`data/relay.py`, `data/live/src/relay.js`, `web/src/screens/phone.js`). Then WebSocket, or WebRTC if the phone and the computer are on the same network.
+- [ ] **`J-14` · Juan · Landing `/` on a real iPhone:** the `100lvh`/`100dvh` fix is verified in 390×844 emulation (cards end at y = 820, next chapter at 844), but emulation does not reproduce Safari's dynamic bar.
 
-### 🛞 Rovers — CAD + `.ino` → firmware C99
+### 🛞 Rovers — CAD + `.ino` → C99 firmware
 
-- [ ] **`R-1` · Pastor + Juan · `luigi_lab4` y la landing `/rovers`:** pulir el caso real Sim-to-Real ([`caso-luigi-sim2real.md`](caso-luigi-sim2real.md)) y su landing en móvil.
+- [ ] **`R-1` · Pastor + Juan · `luigi_lab4` and the `/rovers` landing:** polish the real Sim-to-Real case ([`luigi-sim2real-case.md`](luigi-sim2real-case.md)) and its landing on mobile.
 
-### 🔗 Compartido
+### 🔗 Shared
 
-- [ ] **`S-1` · Juan (antes con César) · Sistema común de las landings:** tarjetas, móvil y navegación iguales en `/`, `/rovers` e `/industrial`.
-- [ ] **`S-2` · Pastor + Juan (antes César) · Catálogo de objetos 3D reutilizable:** que los objetos de las landings (tanques, cintas, silos, válvulas) sean los mismos que usan las simulaciones industriales.
-- [x] **`S-3a` · Juan · Servidor de video siempre encendido en la Mac de Juan:** servicio `launchd` (`data/service.sh install`): arranca al iniciar sesión, se reinicia si se cae y evita que la Mac se duerma; túnel forzado a HTTP/2 porque algunas redes bloquean QUIC. Nube (GCP u otra) a evaluar a inicios de 2027.
-- [ ] **`S-4` · Juan · `juanevillam/tridi` vuelve a ser público (8 dic) mientras Vercel evalúa la aplicación** (enlazaron este repo). Expuesto hoy: `yc/` (aplicación YC, equity) y `docs/reuniones/` (audio de ZAKA). Decidir: sacar esas carpetas a un repo privado ya, y limpiar el historial cuando haya respuesta. Tras las respuestas de Vercel y YC: repo privado y borrar el espejo `Torpass/tridi`.
-- [ ] **`S-5` · Juan + Pastor · Espejo `Torpass/tridi` automático:** `.github/workflows/mirror.yml` sincroniza `main` en cada push (sin `yc/`, `docs/reuniones/` ni workflows). Falta: Juan crea la deploy key y la guarda como secreto `MIRROR_DEPLOY_KEY`; Pastor (admin del espejo) agrega la llave pública con permiso de escritura.
-- [x] **`S-6` · Juan · Límite de frecuencia en Cloudflare (8 dic):** la regla gratis ahora es `AI endpoint rate limit`: `POST /api/pid-analyze`, por IP, 3 peticiones cada 10 s, bloqueo 10 s (reemplazó "Leaked credential check", inútil sin login). Probado: la 4.ª petición recibe `error code: 1015`. Es aproximado (Cloudflare cuenta por centro de datos). No se paga Pro.
-- [x] **`S-7` · Juan · Dependabot sin PRs automáticos:** alertas activas en todos los repos, *security updates* automáticas apagadas en `tridi` y `platanus-ideas` (como `portfolio`); PR #52 cerrado. Las actualizaciones las hace Juan a mano.
-- [ ] **`S-3` · Juan · Auditorías:** correr `/tridi-quality` antes de cada ship.
-- [ ] **`J-1` / `J-2` · Juan · Mercado y comunidades:** ejecutar [`plan-ventas-y-comunidades.md`](plan-ventas-y-comunidades.md) y el directorio de prospectos, comunidades y labs.
+- [ ] **`S-1` · Juan (previously with César) · Common system for the landings:** identical cards, mobile and navigation on `/`, `/rovers` and `/industrial`.
+- [ ] **`S-2` · Pastor + Juan (previously César) · Reusable 3D object catalog:** the objects on the landings (tanks, conveyors, silos, valves) should be the same ones the industrial simulations use.
+- [x] **`S-3a` · Juan · Video server always on on Juan's Mac:** `launchd` service (`data/service.sh install`): it starts at login, restarts if it crashes, and keeps the Mac from sleeping; tunnel forced to HTTP/2 because some networks block QUIC. Cloud (GCP or another) to be evaluated in early 2027.
+- [ ] **`S-4` · Juan · `juanevillam/tridi` is public again (Dec 8) while Vercel evaluates the application** (they linked this repo). Exposed today: `yc/` (YC application, equity) and `docs/meetings/` (ZAKA audio). Decide: move those folders to a private repo now, and clean the history once there is an answer. After the Vercel and YC answers: private repo and delete the `Torpass/tridi` mirror.
+- [ ] **`S-5` · Juan + Pastor · Automatic `Torpass/tridi` mirror:** `.github/workflows/mirror.yml` syncs `main` on every push (without `yc/`, `docs/meetings/` or workflows). Missing: Juan creates the deploy key and saves it as the `MIRROR_DEPLOY_KEY` secret; Pastor (mirror admin) adds the public key with write permission.
+- [x] **`S-6` · Juan · Rate limit in Cloudflare (Dec 8):** the free rule is now `AI endpoint rate limit`: `POST /api/pid-analyze`, per IP, 3 requests every 10 s, 10 s block (it replaced "Leaked credential check", useless without login). Tested: the 4th request gets `error code: 1015`. It is approximate (Cloudflare counts per data center). We do not pay for Pro.
+- [x] **`S-7` · Juan · Dependabot without automatic PRs:** alerts active in all repos, automatic *security updates* turned off in `tridi` and `platanus-ideas` (like `portfolio`); PR #52 closed. Juan does the updates by hand.
+- [ ] **`S-3` · Juan · Audits:** run `/tridi-quality` before every ship.
+- [ ] **`J-1` / `J-2` · Juan · Market and communities:** execute [`plan-sales-and-communities.md`](plan-sales-and-communities.md) and the directory of prospects, communities and labs.

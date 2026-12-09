@@ -1,6 +1,6 @@
 // PoseClip -> RobotMotion on disk.
 // Run: npm run retarget -- ../data/clips/clip_x.json [more clips...] [--out <folder>]
-// Writes <folder>/<clip_id>.json, the RobotMotion of docs/contrato.md, which training/ imitates and
+// Writes <folder>/<clip_id>.json, the RobotMotion of docs/contract.md, which training/ imitates and
 // the web plays. The folder defaults to physics/motions/ (versioned, the preloaded clips); the video
 // server passes its own data folder with --out, so users' clips never land in the repo.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

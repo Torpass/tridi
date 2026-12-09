@@ -14,7 +14,7 @@ so there is no motion capture to compare with. What a real human body cannot do 
     height      estimated standing height (m): MediaPipe runs 10-20 % short (data/README.md)
 
 Every change to the capture (pillar B) is run on the whole set and compared with --save rows in
-data/set-de-prueba/quality.csv, so "better tracking" is a number, not an impression.
+data/test-set/quality.csv, so "better tracking" is a number, not an impression.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ import numpy as np
 
 from .jitter import FEET, gait, load
 
-OUT = Path(__file__).parent / "set-de-prueba" / "quality.csv"
+OUT = Path(__file__).parent / "test-set" / "quality.csv"
 # MediaPipe indices: (from, to) of each bone, both sides.
 BONES = {"thigh": ((23, 25), (24, 26)), "shin": ((25, 27), (26, 28)), "upper_arm": ((11, 13), (12, 14)),
          "forearm": ((13, 15), (14, 16))}

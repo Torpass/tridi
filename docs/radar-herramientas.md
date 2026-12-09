@@ -1,42 +1,42 @@
-# Radar Técnico y Herramientas Externas — Tridi
+# Technical Radar and External Tools — Tridi
 
-> **Propósito:** Mantener un registro vivo y evaluado de proyectos open-source, librerías o herramientas externas que pueden **complementar** el motor físico, los ensambladores (`#/assembler`) o las 3 verticales de **Tridi** sin desviarnos del roadmap activo ([`ROADMAP.md`](ROADMAP.md)).
-> **Regla:** Solo entran herramientas verificadas en código (licencia, madurez, qué cubren realmente y cómo encajan en nuestra arquitectura determinista).
+> **Purpose:** Keep a live, evaluated record of open-source projects, libraries or external tools that can **complement** the physics engine, the assemblers (`#/assembler`) or the 3 **Tridi** verticals without pulling us away from the active roadmap ([`ROADMAP.md`](ROADMAP.md)).
+> **Rule:** Only tools verified in code get in (license, maturity, what they really cover and how they fit into our deterministic architecture).
 
 ---
 
-## 1. Orbe (`orbefab/orbe`) — Simulador Eléctrico + Emulador de MCU (AVR / ESP32)
+## 1. Orbe (`orbefab/orbe`) — Electrical Simulator + MCU Emulator (AVR / ESP32)
 
-| Campo | Detalle |
+| Field | Detail |
 | :--- | :--- |
-| **Repositorio upstream** | `https://github.com/orbefab/orbe` (`https://orbefab.com/orbe`) |
-| **Fork interno (Pastor)** | `https://github.com/Torpass/orbe` |
-| **Fecha de evaluación** | 25 de noviembre de 2026 (`v0.3.0`, creado el 1 nov 2026) |
-| **Stack y compilación** | Rust puro (`unsafe_code = "forbid"`), CLI *headless* para agentes IA + visor 3D + compilación a **WASM** (`packages/wasm`). |
-| **Licencia** | **`MIT OR Apache-2.0`** (compatible comercialmente con Tridi; solo las imágenes precompiladas de ejemplo en `blocks/` enlazan cores Arduino LGPL). |
-| **Relación con Tridi** | **Complemento directo para Vertical 2 (Rovers y Mecatrónica).** No compite con Humanoides, MuJoCo/RL ni Plantas Industriales P&ID/PLC. |
-| **Estado en Tridi** | **En radar (Fase 1 / evaluación ligera).** No bloquear `P-1` (P&ID imágenes/VLM) ni validación ZAKA (`A-1`). |
+| **Upstream repository** | `https://github.com/orbefab/orbe` (`https://orbefab.com/orbe`) |
+| **Internal fork (Pastor)** | `https://github.com/Torpass/orbe` |
+| **Evaluation date** | November 25, 2026 (`v0.3.0`, created on Nov 1, 2026) |
+| **Stack and build** | Pure Rust (`unsafe_code = "forbid"`), *headless* CLI for AI agents + 3D viewer + compilation to **WASM** (`packages/wasm`). |
+| **License** | **`MIT OR Apache-2.0`** (commercially compatible with Tridi; only the precompiled example images in `blocks/` link LGPL Arduino cores). |
+| **Relation to Tridi** | **Direct complement for Vertical 2 (Rovers and Mechatronics).** It does not compete with Humanoids, MuJoCo/RL or P&ID/PLC Industrial Plants. |
+| **Status in Tridi** | **On the radar (Phase 1 / light evaluation).** Do not block `P-1` (P&ID images/VLM) or ZAKA validation (`A-1`). |
 
-### Qué hace realmente (verificado en su repo)
-1. **Solver de circuitos eléctricos (DC + transitorio):** Calcula voltajes, corrientes, nodos flotantes, caídas de tensión en fuentes y violaciones de límites eléctricos (ej. LEDs sobrecorriente o *brownout* de fuente cuando un servo `SG90` arranca y tumba `VCC < 3.0 V`).
-2. **Emulación de microcontroladores instrucción por instrucción:** Ejecuta binarios reales compilados por `arduino-cli` o `ESP-IDF` (`.hex` / `.elf`) sobre:
-   - `ATmega328P` (`packages/cores/avr` + `packages/socs/microchip`) → Arduino UNO y Nano.
-   - `ESP32-S3` (`packages/cores/xtensa` + `packages/socs/espressif`) → en progreso activo.
-3. **Catálogo trazado a datasheets (`parts/*/part.jsonc`):** ~96 piezas electrónicas con pines, ratings y referencias exactas a hojas de datos (`uno-board`, `nano-board`, `esp32s3-devkitc-1`, `servo-sg90`, `oled-ssd1306`, `bmp280`, relés, MOSFETs, breadboards).
-4. **Flujo *agent-first*:** Comandos deterministas por CLI (`orbe check`, `orbe lint`, `orbe nets`, `orbe test`, `orbe open --headed`) con tests reproducibles (`tests/*.test`).
+### What it really does (verified in its repo)
+1. **Electrical circuit solver (DC + transient):** Calculates voltages, currents, floating nodes, voltage drops in sources and electrical limit violations (e.g. LED overcurrent, or supply *brownout* when an `SG90` servo starts and pulls `VCC < 3.0 V`).
+2. **Instruction-by-instruction microcontroller emulation:** Runs real binaries compiled by `arduino-cli` or `ESP-IDF` (`.hex` / `.elf`) on:
+   - `ATmega328P` (`packages/cores/avr` + `packages/socs/microchip`) → Arduino UNO and Nano.
+   - `ESP32-S3` (`packages/cores/xtensa` + `packages/socs/espressif`) → in active progress.
+3. **Catalog traced to datasheets (`parts/*/part.jsonc`):** ~96 electronic parts with pins, ratings and exact references to datasheets (`uno-board`, `nano-board`, `esp32s3-devkitc-1`, `servo-sg90`, `oled-ssd1306`, `bmp280`, relays, MOSFETs, breadboards).
+4. ***Agent-first* flow:** Deterministic CLI commands (`orbe check`, `orbe lint`, `orbe nets`, `orbe test`, `orbe open --headed`) with reproducible tests (`tests/*.test`).
 
-### Por qué complementa a Tridi (sin solape con nuestro core)
-- **Qué cubre Tridi hoy en Vertical 2 (`physics/src/assembler.js`, `physics/components/catalog.json`):** análisis estático de `.ino` por regex (`pulseIn`, `delay`, `Timer1` vs `<Servo.h>`), catálogo cinemático de 14 componentes, física multicuerpo 3D en **MuJoCo (`500 Hz`)**, entrenamiento RL/ONNX y generación de C99 (`training/export_mcu.py`).
-- **Qué NO cubre Tridi hoy y Orbe sí resuelve:** verificar que el circuito real no quema componentes ni sufre caídas de tensión, y ejecutar el binario `.hex` real compilado para validar comportamiento eléctrico de pines y timers antes de flashear el hardware.
-- **Qué NO cubre Orbe (y es el core de Tridi):** física mecánica 3D de cuerpos rígidos (gravedad, fricción TPU, colisiones, torque, chasis `.stl`), entrenamiento de políticas neuronales (`ONNX`), captura humana (`Unitree G1`/`H1`) y automatización industrial (`P&ID → ISA-5.1 + 3D + PLC`).
+### Why it complements Tridi (no overlap with our core)
+- **What Tridi covers today in Vertical 2 (`physics/src/assembler.js`, `physics/components/catalog.json`):** static regex analysis of `.ino` (`pulseIn`, `delay`, `Timer1` vs `<Servo.h>`), kinematic catalog of 14 components, 3D multibody physics in **MuJoCo (`500 Hz`)**, RL/ONNX training and C99 generation (`training/export_mcu.py`).
+- **What Tridi does NOT cover today and Orbe does solve:** verifying that the real circuit does not burn components or suffer voltage drops, and running the real compiled `.hex` binary to validate the electrical behavior of pins and timers before flashing the hardware.
+- **What Orbe does NOT cover (and is Tridi's core):** 3D rigid-body mechanical physics (gravity, TPU friction, collisions, torque, `.stl` chassis), training of neural policies (`ONNX`), human capture (`Unitree G1`/`H1`) and industrial automation (`P&ID → ISA-5.1 + 3D + PLC`).
 
-### Limitaciones actuales de Orbe a vigilar (`v0.3.0`)
-- Proyecto muy joven (lanzado en noviembre 2026); sus crates `orbe-model` y `orbe-mcu` están marcados como `0.x` inestables.
-- **Piezas que aún faltan para casos tipo `luigi_lab3`/`luigi_lab4`:** puente H `L298N` / `TB6612FNG`, sensor ultrasónico `HC-SR04`, óptico `APDS-9960` y motores DC reductores `TT`.
+### Current Orbe limitations to watch (`v0.3.0`)
+- Very young project (launched in November 2026); its `orbe-model` and `orbe-mcu` crates are marked as unstable `0.x`.
+- **Parts still missing for `luigi_lab3`/`luigi_lab4`-type cases:** `L298N` / `TB6612FNG` H-bridge, `HC-SR04` ultrasonic sensor, `APDS-9960` optical sensor and `TT` DC gear motors.
 
-### Cómo podemos aprovecharlo en Tridi (de menos a más)
-1. **Corto plazo — Verificador de humo en CI / local para `export_mcu.py`:** Probar los `.ino` generados por Tridi compilados con `arduino-cli` dentro del CLI de `orbe` para validar que el firmware ATmega328P corre sin bloqueos ni conflictos eléctricos en pines/servo (`SG90`).
-2. **Corto plazo — Referencia de arquitectura de catálogo y GTM (`J-1`):**
-   - Adoptar en [`physics/components/catalog.json`](../physics/components/catalog.json) su disciplina de trazabilidad a datasheets reales y ratings eléctricos.
-   - Evaluar contacto / demo colaborativa con el autor de Orbefab (*"Orbe valida el circuito y firmware → Tridi simula la física 3D y entrena el control"*).
-3. **Mediano/largo plazo (solo si Vertical 2 escala comercialmente) — Co-simulación `orbe-wasm` + `MuJoCo WASM`:** Acoplar el solver WASM de Orbe con MuJoCo en `#/simulations` para lograr un gemelo electromecánico completo en el navegador (binario `.hex` → pines PWM/Servo → actuadores MuJoCo → sensores MuJoCo → pines MCU).
+### How we can use it in Tridi (from less to more)
+1. **Short term — Smoke checker in CI / local for `export_mcu.py`:** Test the `.ino` files generated by Tridi, compiled with `arduino-cli`, inside the `orbe` CLI to validate that the ATmega328P firmware runs without blocking or electrical conflicts on pins/servo (`SG90`).
+2. **Short term — Reference for catalog architecture and GTM (`J-1`):**
+   - Adopt in [`physics/components/catalog.json`](../physics/components/catalog.json) its discipline of traceability to real datasheets and electrical ratings.
+   - Evaluate contact / a joint demo with the author of Orbefab (*"Orbe validates the circuit and firmware → Tridi simulates the 3D physics and trains the control"*).
+3. **Medium/long term (only if Vertical 2 scales commercially) — `orbe-wasm` + `MuJoCo WASM` co-simulation:** Couple Orbe's WASM solver with MuJoCo in `#/simulations` to get a full electromechanical twin in the browser (`.hex` binary → PWM/Servo pins → MuJoCo actuators → MuJoCo sensors → MCU pins).

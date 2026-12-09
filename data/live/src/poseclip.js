@@ -1,4 +1,4 @@
-// Recorded camera samples -> PoseClip (docs/contrato.md). Pure math, no browser APIs, so
+// Recorded camera samples -> PoseClip (docs/contract.md). Pure math, no browser APIs, so
 // `npm run check` tests it in Node. Same steps and thresholds as data/lift.py, so a clip from
 // the camera and one from an uploaded video mean the same thing.
 
@@ -43,7 +43,7 @@ const ROOT_ORDER = 2;
 const CAM_WINDOW_S = 0.5;
 const CAM_OUTLIER_M = 1.5;
 
-// Foot contact thresholds (docs/contrato.md, matching data/capture2/to_poseclip.py): a foot is
+// Foot contact thresholds (docs/contract.md, matching data/capture2/to_poseclip.py): a foot is
 // planted when its heel or big toe is within 2 cm of the floor and its horizontal speed <= 0.15 m/s.
 const CONTACT_HEIGHT_M = 0.02;
 const CONTACT_SPEED_MPS = 0.15;
@@ -73,7 +73,7 @@ export function buildPoseClip(samples, { width, height, id = defaultId() }) {
   fixCameraOutliers(items);
 
   const validIdx = items.flatMap((s, k) => (s.valid ? [k] : []));
-  if (validIdx.length < 2) throw new Error(`se vio el cuerpo en ${validIdx.length} cuadros y hacen falta al menos 2: que se vean los hombros, los brazos y las manos`);
+  if (validIdx.length < 2) throw new Error(`the body was seen in ${validIdx.length} frames and at least 2 are needed: keep the shoulders, arms and hands in view`);
   items = items.slice(validIdx[0], validIdx.at(-1) + 1);
 
   // Resample to CLIP_FPS. Each output frame interpolates between the valid samples around it;

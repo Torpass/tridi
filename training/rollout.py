@@ -7,7 +7,7 @@ Each episode starts at the first frame of the clip and runs the exported ONNX (w
 gets, not the torch weights) until the clip ends or the robot falls or leaves the path. Every world
 parameter is drawn from its range in physics/worlds/<id>.json, the same file the web shows, with
 the same formulas as physics/src/sim.js applyWorld(). The result is the person's motion corrected
-by physics so the robot can do it, under varied conditions. Format: docs/contrato.md, "Datos para
+by physics so the robot can do it, under varied conditions. Format: docs/contract.md, "Datos para
 entrenar robots".
 """
 

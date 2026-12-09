@@ -1,15 +1,15 @@
 """The delivery of a clip: what the customer takes away, in one folder, for a panel and downloads.
 
     uv run --project training python -m training.deliver <policy.json> --clip <PoseClip.json> --out <dir>
-        [--motion <RobotMotion.json>] [--scene <scene.json>] [--dataset <dataset.zip>] [--title "Caminar"]
+        [--motion <RobotMotion.json>] [--scene <scene.json>] [--dataset <dataset.zip>] [--title "Walk"]
         [--checkpoints <dir with the exported <prefix>-step-<N>.json>] [--since <UTC ISO>]
 
 Copies the final policy (.onnx + .json), the dataset (made here with training.rollout unless one
 is given), the RobotMotion, the PoseClip and the scene of the video, then writes replay.json (every
 episode at 25 Hz, to watch it without the dataset) and delivery.json (a summary per world and per
 episode, the checkpoint ladder and the files with their sizes). Every path in delivery.json is
-relative to it, so the folder works as static files or from data/server.py. Format: docs/contrato.md,
-"La entrega de un clip".
+relative to it, so the folder works as static files or from data/server.py. Format: docs/contract.md,
+"The delivery of a clip".
 
 replay.json timing: dataset row k of an episode is at t = (k + 1) / hz (the state after the policy's
 first decision is row 0). The replay keeps every `every`-th row (k = every * i) and, if the episode's
@@ -81,7 +81,9 @@ def checkpoints(folder: Path | None, policy: dict, since: str | None = None) -> 
 
 
 def scene_what(scene: Path | None, clip: dict) -> str:
-    """What the scene.json row of the downloads says: honest when the scene holds no objects."""
+    """What the scene.json row of the downloads says: honest when the scene holds no objects.
+    Spanish on purpose: delivery.json's `what` is the es side of the panel (web/src/screens/delivery.js
+    shows FILE_WHAT_EN for en)."""
     objects = json.loads(scene.read_text()).get("objects", []) if scene else []
     if objects:
         return f"El lugar del video: {len(objects)} {'objeto' if len(objects) == 1 else 'objetos'} sobre el piso, con su tamaño y posición"
@@ -177,6 +179,7 @@ def deliver(policy_json: Path, clip_path: Path, out: Path, motion: Path | None =
             "params": {k: world[k] for k in PARAMS},
         })
 
+    # Spanish on purpose: the es text of the downloads list (the web has the en one).
     what = {
         "policy.onnx": f"La política: {policy['obs_dim']} números de entrada, {policy['nu']} objetivos de motor",
         "policy.json": "Qué es la política: el clip que imita, los pasos de entrenamiento y cuánto del clip sigue",

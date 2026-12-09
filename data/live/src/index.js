@@ -24,7 +24,7 @@ const MODEL_URL = (variant) =>
 const HAND_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task';
 // A hand found by the hand model belongs to the pose's wrist nearest to its own wrist, if within
 // this share of the image's height (~18 cm at 2 m from a laptop webcam). Not by its handedness
-// label: on a selfie camera it is reversed and sometimes jumps (docs/investigacion/2026-10-24-manos-y-dedos-en-vivo.md).
+// label: on a selfie camera it is reversed and sometimes jumps (docs/research/2026-10-24-manos-y-dedos-en-vivo.md).
 // Raised from 0.08 to 0.20 in v2 because during fast waving (saludar-02) the body's wrist lags the
 // hand detector by up to 0.18 of the frame height (data/capture2/to_poseclip.py).
 const HAND_TO_WRIST = 0.20;
@@ -46,7 +46,7 @@ const DEFAULT_MODEL = 'full';
 
 // 1280x720 is enough for a full body a few meters away; asking for more only slows the model.
 // 60 frames per second where the camera has them: the 'full' model takes ~11 ms a frame on an M2
-// (docs/investigacion/2026-10-24-manos-y-dedos-en-vivo.md), so the camera's 30 was the limit, and
+// (docs/research/2026-10-24-manos-y-dedos-en-vivo.md), so the camera's 30 was the limit, and
 // a fast arm moves half as far between two frames. A camera without 60 gives its best.
 const CAMERA = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } };
 

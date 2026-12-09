@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-11-18  
 **Active branch:** `juan/roadmap-y-mercado` (rebased onto `origin/main` commit `aaedfbd` with Pastor's new 2-step commercial `#/assembler` and `.dxf`/`.pdf` flexible ISA extractor)  
-**Documentation index:** [`docs/README.md`](docs/README.md) | **Roadmap (To-Dos Only):** [`docs/ROADMAP.md`](docs/ROADMAP.md) | **Sales & Community GTM:** [`docs/plan-ventas-y-comunidades.md`](docs/plan-ventas-y-comunidades.md)  
-**Latest session logs:** [`docs/bitacora/2026-11-18-0145-juan-roadmap-todos-y-estrategia-mercado.md`](docs/bitacora/2026-11-18-0145-juan-roadmap-todos-y-estrategia-mercado.md) · [`docs/bitacora/2026-11-18-0430-pastor-assembler-comercial-fase1.md`](docs/bitacora/2026-11-18-0430-pastor-assembler-comercial-fase1.md)  
+**Documentation index:** [`docs/README.md`](docs/README.md) | **Roadmap (To-Dos Only):** [`docs/ROADMAP.md`](docs/ROADMAP.md) | **Sales & Community GTM:** [`docs/plan-sales-and-communities.md`](docs/plan-sales-and-communities.md)  
+**Latest session logs:** [`docs/log/2026-11-18-0145-juan-roadmap-todos-and-market-strategy.md`](docs/log/2026-11-18-0145-juan-roadmap-todos-and-market-strategy.md) · [`docs/log/2026-11-18-0430-pastor-commercial-assembler-phase1.md`](docs/log/2026-11-18-0430-pastor-commercial-assembler-phase1.md)  
 **Quality playbook:** [`docs/audit-playbook.md`](docs/audit-playbook.md) | **Skill:** `.claude/skills/tridi-quality/SKILL.md`
 
 ---
@@ -35,13 +35,13 @@
    - Ported from `~/Code/portfolio` and tailored to Tridi: `/tridi-craft-audit`, `/tridi-data-audit`, `/tridi-cache-audit`, `/tridi-perf-audit`, `/tridi-parity-audit`, `/tridi-a11y-audit`, `/tridi-share-audit`, and `/tridi-release-audit`.
 
 4. **2-Layer Documentation & Raw Archives (`docs/`):**
-   - Standardized all documentation in [`docs/README.md`](docs/README.md) following `~/Code/portfolio` conventions, and archived the official Brand Manual by José Alejandro ([`docs/pitch/manual-de-marca-tridi.pdf`](docs/pitch/manual-de-marca-tridi.pdf)), Platanus Hack Pitch Deck ([`docs/pitch/tridi-pitch.pdf`](docs/pitch/tridi-pitch.pdf)), and ZAKA field meeting audio + raw transcript ([`docs/reuniones/`](docs/reuniones/)).
+   - Standardized all documentation in [`docs/README.md`](docs/README.md) following `~/Code/portfolio` conventions, and archived the official Brand Manual by José Alejandro ([`docs/pitch/tridi-brand-manual.pdf`](docs/pitch/tridi-brand-manual.pdf)), Platanus Hack Pitch Deck ([`docs/pitch/tridi-pitch.pdf`](docs/pitch/tridi-pitch.pdf)), and ZAKA field meeting audio + raw transcript ([`docs/meetings/`](docs/meetings/)).
 
 ---
 
 ## 2. How to Resume Tomorrow
 
-1. Read [`AGENTS.md`](AGENTS.md), [`CONTEXT.md`](CONTEXT.md), and [`docs/bitacora/2026-11-13-0045-juan-reunion-zaka-y-plan-industrial.md`](docs/bitacora/2026-11-13-0045-juan-reunion-zaka-y-plan-industrial.md).
+1. Read [`AGENTS.md`](AGENTS.md), [`CONTEXT.md`](CONTEXT.md), and [`docs/log/2026-11-13-0045-juan-zaka-meeting-and-industrial-plan.md`](docs/log/2026-11-13-0045-juan-zaka-meeting-and-industrial-plan.md).
 2. Confirm branch is `juan/zaka-industrial-plan` (`git status`).
 3. Start dev server on a free port when needed (`npm --prefix web run dev -- --port 5199 --strictPort`).
 4. When ready to deploy to `https://trytridi.com`, run `scripts/ship.sh` to squash-merge `juan/zaka-industrial-plan` into `main`.

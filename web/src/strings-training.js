@@ -1,4 +1,4 @@
-// The training box's copy in every language (src/i18n.js), shared by Subir and Simulaciones.
+// The training box's copy in every language (src/i18n.js), shared by the Upload (Subir) and Simulations screens.
 import { dict } from './i18n.js';
 
 export const { T, t, L } = dict({

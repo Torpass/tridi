@@ -5,7 +5,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-import modelo as M
+import model as M
 
 def tri(obj, tol=0.4):
     v, f = obj.val().tessellate(tol, 0.3)

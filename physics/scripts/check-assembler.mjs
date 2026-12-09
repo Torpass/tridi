@@ -57,7 +57,7 @@ const badTimer1 = validateHardwarePinout('arduino_uno', { ...lab4Preset.pinout, 
 assert(!badTimer1.valid && badTimer1.errors.some((e) => e.includes('Timer1 conflict')), 'expected Timer1 conflict when ENA=10 and SERVO=9');
 
 // 2. P-3: Parse real Luigi Lab 4 Arduino sketch & generate MuJoCo XML
-const lab4InoPath = new URL('../models/luigi_lab4/firmware/LAB4_Robot_Explorador_Autonomo.ino', import.meta.url).pathname;
+const lab4InoPath = new URL('../models/luigi_lab4/firmware/LAB4_Autonomous_Explorer_Robot.ino', import.meta.url).pathname;
 const parsedIno = parseArduinoSketch(readFileSync(lab4InoPath, 'utf8'));
 assert(parsedIno.hasServo && parsedIno.pinout.SERVO === 9, `expected SERVO=9 from LAB4 .ino, got ${parsedIno.pinout.SERVO}`);
 assert(parsedIno.pinout.ENA === 5 && parsedIno.pinout.ENB === 6 && parsedIno.pinout.ECHO === 3, `unexpected LAB4 pinout: ${JSON.stringify(parsedIno.pinout)}`);

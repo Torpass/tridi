@@ -79,7 +79,7 @@ const MILESTONES = [
           },
           {
             type: 'photo',
-            src: `${MEDIA}luigi-cad-rueda.png`,
+            src: `${MEDIA}luigi-cad-wheel.png`,
             tag: 'cad.v1',
             alt: 'Luigi Lab 3 (v1) — Rim and TPU wheel assembly',
           },

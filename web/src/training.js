@@ -9,7 +9,7 @@ import { mountNetView } from './netview.js';
 import { L, T, t as tr } from './strings-training.js';
 
 // Below this share of frames with the body in view the server refuses to train
-// (MIN_VALID_RATIO in data/server.py, from docs/contrato.md): the robot would imitate the gaps.
+// (MIN_VALID_RATIO in data/server.py, from docs/contract.md): the robot would imitate the gaps.
 export const MIN_VALID_RATIO = 0.8;
 
 /**
@@ -111,7 +111,7 @@ export async function startTraining(item, api) {
 }
 
 // The steps of a training as the panel lists them, in the order of GET /train's `stage`. The box
-// says it takes "unos 30 minutos": 20 M steps on the server's Mac (docs/contrato.md, training queue).
+// says it takes "unos 30 minutos": 20 M steps on the server's Mac (docs/contract.md, training queue).
 const TRAIN_STEPS = [
   ['queued', 'stepQueued'],
   ['retarget', 'stepRetarget'],

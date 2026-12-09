@@ -1,4 +1,4 @@
-// The simulation stage's copy (stage.js, robot-pane.js, gallery.js and the Simulaciones screen) in
+// The simulation stage's copy (stage.js, robot-pane.js, gallery.js and the Simulations screen) in
 // every language (src/i18n.js).
 import { dict } from './i18n.js';
 
@@ -45,7 +45,7 @@ export const { T, t, A, L, X, S } = dict({
   groupPreloaded: { es: 'Ejemplos precargados (políticas ya entrenadas)', en: 'Preloaded examples (pre-trained policies)' },
   downloadFailed: { es: 'No se pudo descargar', en: 'Could not download' },
   downloadRetry: { es: 'No se pudo descargar; toca para reintentar', en: 'Could not download; tap to retry' },
-  // Simulaciones
+  // Simulations screen
   title: { es: 'Simulaciones', en: 'Simulations' },
   back: { es: 'Volver al inicio', en: 'Back to home' },
   personLabel: { es: 'Persona', en: 'Person' },

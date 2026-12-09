@@ -1,4 +1,4 @@
-"""Checkpoint -> policy.onnx + policy.json, as docs/contrato.md defines the Policy.
+"""Checkpoint -> policy.onnx + policy.json, as docs/contract.md defines the Policy.
 
     uv run --project training python -m training.export training/runs/stand-v1/step_20000000.pt --id g1-stand
 

@@ -71,7 +71,7 @@ const CALIBRATED_LAB4_C99 = `// ================================================
 #define PIN_ECHO      3   // INT1 Hardware Interrupt (zero blocking pulseIn)
 #define PIN_SERVO     9   // SG90 Neck Turret (-65 deg to +65 deg)
 
-// Empirically calibrated Sim-to-Real constants (docs/caso-luigi-sim2real.md)
+// Empirically calibrated Sim-to-Real constants (docs/luigi-sim2real-case.md)
 #define PWM_MIN_MOVE  115 // Overcomes TT 1:48 gearbox static friction on carpet
 #define PWM_MAX_SAFE  235 // Prevents 2S Li-Ion voltage sag on L298N
 #define CONTROL_DT_US 20000UL // 50 Hz deterministic control loop (20 ms)

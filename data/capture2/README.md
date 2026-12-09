@@ -1,20 +1,20 @@
-# Captura 2.0
+# Capture 2.0
 
-Del video al cuerpo humano en 3D anclado al mundo, con dedos (bloque 4 de [`../../docs/plan-v2.md`](../../docs/plan-v2.md)). Reemplaza a MediaPipe + `lift.py` donde hoy falla: el temblor, el avance de frente (≈ 0 m/s) y la falta de dedos.
+From video to a 3D human body anchored to the world, with fingers (block 4 of [`../../docs/plan-v2.md`](../../docs/plan-v2.md)). It replaces MediaPipe + `lift.py` where they fail today: the jitter, forward motion when facing the camera (≈ 0 m/s) and the missing fingers.
 
-| Pieza | Para qué | Estado |
+| Piece | What for | Status |
 | --- | --- | --- |
-| [GVHMR](https://github.com/zju3dv/GVHMR) | Cuerpo SMPL-X en el mundo, con gravedad y cámara que se mueve | Corre en la Mac (`gvhmr_mac.py`) |
-| [WiLoR](https://github.com/rolpotamias/WiLoR) | Manos con dedos (MANO), 15 articulaciones por mano | Corre en la Mac (`wilor_mac.py`): dedos bien en `dedos-01`, `saludar-02`, `dedos-02`, `lavar-04` |
-| Fusión → `PoseClip` v2 | Cuerpo + manos en SMPL-X, con contactos (`docs/contrato.md`) | Hecho (`to_poseclip.py`): une GVHMR + WiLoR, filtra manos por muñeca, guarda SMPL-X y los 21 puntos por mano |
+| [GVHMR](https://github.com/zju3dv/GVHMR) | SMPL-X body in the world, with gravity and a moving camera | Runs on the Mac (`gvhmr_mac.py`) |
+| [WiLoR](https://github.com/rolpotamias/WiLoR) | Hands with fingers (MANO), 15 joints per hand | Runs on the Mac (`wilor_mac.py`): fingers look right in `dedos-01`, `saludar-02`, `dedos-02`, `lavar-04` |
+| Fusion → `PoseClip` v2 | Body + hands in SMPL-X, with contacts (`docs/contract.md`) | Done (`to_poseclip.py`): joins GVHMR + WiLoR, filters hands by wrist, stores SMPL-X and the 21 points per hand |
 
-## Licencias
+## Licenses
 
-SMPL-X, SMPL, MANO y GVHMR son **no comerciales**. Juan decidió usarlos así (2026-11-04): Tridi v2 es un campo de pruebas. Antes de vender: licencia comercial (Meshcapade) o un modelo de cuerpo abierto ([`../../docs/plan-v2.md`](../../docs/plan-v2.md), sección 10). GVHMR además pide que **las modificaciones de su código se publiquen**: por eso `gvhmr_mac.py` no toca su código, lo importa y lo adapta desde afuera.
+SMPL-X, SMPL, MANO and GVHMR are **non-commercial**. Juan decided to use them this way (2026-11-04): Tridi v2 is a testing ground. Before selling: a commercial license (Meshcapade) or an open body model ([`../../docs/plan-v2.md`](../../docs/plan-v2.md), section 10). GVHMR also requires that **modifications to its code be published**: that is why `gvhmr_mac.py` does not touch its code, it imports it and adapts it from the outside.
 
-## Instalación (una vez)
+## Installation (once)
 
-GVHMR vive en `data/thirdparty/GVHMR` (gitignored), con su propio entorno (fija torch 2.3 y necesita pytorch3d):
+GVHMR lives in `data/thirdparty/GVHMR` (gitignored), with its own environment (it pins torch 2.3 and needs pytorch3d):
 
 ```bash
 git clone https://github.com/zju3dv/GVHMR data/thirdparty/GVHMR
@@ -23,27 +23,27 @@ uv pip install torch==2.3.1 torchvision==0.18.1 timm==0.9.12 lightning==2.3.0 py
 CFLAGS=-Wno-invalid-specialization CXXFLAGS=-Wno-invalid-specialization uv pip install --no-build-isolation "git+https://github.com/facebookresearch/pytorch3d.git@V0.7.8"
 ```
 
-Lo que no dice su `requirements.txt` y hizo falta en esta Mac (macOS 27, M2):
-- `CFLAGS` de pytorch3d: el compilador de Xcode nuevo rechaza un encabezado de torch 2.3 (`is_arithmetic cannot be specialized`).
-- `scipy==1.13.1`: la 1.15 no carga en este macOS (`__thread_bss has a zero-fill section type`).
-- `setuptools<70` (lightning usa `pkg_resources`), `yacs` y `wis3d` (los importa sin declararlos).
+What its `requirements.txt` does not say and was needed on this Mac (macOS 27, M2):
+- pytorch3d `CFLAGS`: the new Xcode compiler rejects a torch 2.3 header (`is_arithmetic cannot be specialized`).
+- `scipy==1.13.1`: 1.15 does not load on this macOS (`__thread_bss has a zero-fill section type`).
+- `setuptools<70` (lightning uses `pkg_resources`), `yacs` and `wis3d` (it imports them without declaring them).
 
-Comprobado (2026-11-04): corre de punta a punta en la Mac. El modelo final de GVHMR va en la CPU: en MPS (torch 2.3) aborta en un recorte de tensor.
+Checked (2026-11-04): it runs end to end on the Mac. GVHMR's final model runs on the CPU: on MPS (torch 2.3) it aborts on a tensor slice.
 
-**A mano (Juan, en el navegador):** Google Drive no deja bajar los pesos grandes por script, y los modelos de cuerpo piden cuenta. No se usan espejos de terceros: un `.ckpt` o `.pth` puede ejecutar código al cargarse.
+**By hand (Juan, in the browser):** Google Drive does not allow downloading the large weights by script, and the body models require an account. Third-party mirrors are not used: a `.ckpt` or `.pth` can run code when it is loaded.
 
-1. Del [Drive oficial de GVHMR](https://drive.google.com/drive/folders/1eebJ13FUEXrKBawHpJroW0sNSxLjh9xD), a `data/thirdparty/GVHMR/inputs/checkpoints/`:
+1. From the [official GVHMR Drive](https://drive.google.com/drive/folders/1eebJ13FUEXrKBawHpJroW0sNSxLjh9xD), to `data/thirdparty/GVHMR/inputs/checkpoints/`:
    - `gvhmr/gvhmr_siga24_release.ckpt`
    - `hmr2/epoch=10-step=25000.ckpt`
    - `vitpose/vitpose-h-multi-coco.pth`
    - `yolo/yolov8x.pt`
-2. Con cuenta en [smpl-x.is.tue.mpg.de](https://smpl-x.is.tue.mpg.de/): `SMPLX_NEUTRAL.npz` (y `MALE`, `FEMALE`) a `inputs/checkpoints/body_models/smplx/`.
-3. Con cuenta en [smpl.is.tue.mpg.de](https://smpl.is.tue.mpg.de/): `SMPL_NEUTRAL.pkl` (y `MALE`, `FEMALE`) a `inputs/checkpoints/body_models/smpl/`.
-4. Para las manos: cuenta en [mano.is.tue.mpg.de](https://mano.is.tue.mpg.de/), bajar "Models & Code" (`mano_v1_2.zip`) y copiar `mano_v1_2/models/MANO_RIGHT.pkl` a `data/thirdparty/WiLoR/mano_data/`.
+2. With an account at [smpl-x.is.tue.mpg.de](https://smpl-x.is.tue.mpg.de/): `SMPLX_NEUTRAL.npz` (and `MALE`, `FEMALE`) to `inputs/checkpoints/body_models/smplx/`.
+3. With an account at [smpl.is.tue.mpg.de](https://smpl.is.tue.mpg.de/): `SMPL_NEUTRAL.pkl` (and `MALE`, `FEMALE`) to `inputs/checkpoints/body_models/smpl/`.
+4. For the hands: an account at [mano.is.tue.mpg.de](https://mano.is.tue.mpg.de/), download "Models & Code" (`mano_v1_2.zip`) and copy `mano_v1_2/models/MANO_RIGHT.pkl` to `data/thirdparty/WiLoR/mano_data/`.
 
-## Manos: WiLoR (2026-11-05)
+## Hands: WiLoR (2026-11-05)
 
-Por qué WiLoR y no HaMeR: trae su propio detector de manos (HaMeR necesita ViTPose y un detector aparte) y sus pesos se bajan por script desde el [espacio oficial en Hugging Face](https://huggingface.co/spaces/rolpotamias/WiLoR) (los de HaMeR van por un script a otro servidor). Licencia de los pesos: CC BY-NC-ND (no comercial, sin derivados), más la de MANO: entra en la decisión de Juan del 2026-11-04.
+Why WiLoR and not HaMeR: it brings its own hand detector (HaMeR needs ViTPose and a separate detector) and its weights can be downloaded by script from the [official Hugging Face space](https://huggingface.co/spaces/rolpotamias/WiLoR) (HaMeR's go through a script to another server). Weights license: CC BY-NC-ND (non-commercial, no derivatives), plus MANO's: it falls under Juan's decision of 2026-11-04.
 
 ```bash
 git clone --recursive https://github.com/rolpotamias/WiLoR data/thirdparty/WiLoR
@@ -55,78 +55,78 @@ curl -LO https://huggingface.co/spaces/rolpotamias/WiLoR/resolve/main/pretrained
 curl -LO https://huggingface.co/spaces/rolpotamias/WiLoR/resolve/main/pretrained_models/wilor_final.ckpt
 ```
 
-Revisados con `picklescan`: `wilor_final.ckpt` limpio. `detector.pt` marca `getattr`: revisado a mano, solo hace `getattr(Detect, "forward")` (clase de Ultralytics) y `dill` reconstruye el tipo `set`; el resto son módulos de torch y Ultralytics. Seguro.
+Checked with `picklescan`: `wilor_final.ckpt` is clean. `detector.pt` flags `getattr`: reviewed by hand, it only does `getattr(Detect, "forward")` (an Ultralytics class) and `dill` rebuilds the `set` type; the rest are torch and Ultralytics modules. Safe.
 
 ```bash
 data/thirdparty/WiLoR/.venv/bin/python data/capture2/wilor_mac.py <video>.mp4
 ```
 
-`MANO_RIGHT.pkl` (de `mano_v1_2.zip`, la cuenta de Juan) revisado a mano como el de SMPL: solo numpy, scipy, chumpy y `set`. WiLoR importa pyrender (solo para dibujar) pidiendo EGL de Linux y su modelo arma renderers de entrenamiento: `wilor_mac.py` deja pasar el import con `PYOPENGL_PLATFORM=darwin` y apaga esos renderers, sin tocar su código. El detector va en la GPU y el modelo de WiLoR en la CPU (en MPS aborta, como el de GVHMR): ~0,6 s por cuadro. `--max-frames 30` para una prueba rápida.
+`MANO_RIGHT.pkl` (from `mano_v1_2.zip`, Juan's account) reviewed by hand like the SMPL one: only numpy, scipy, chumpy and `set`. WiLoR imports pyrender (only for drawing) asking for Linux EGL, and its model builds training renderers: `wilor_mac.py` lets the import through with `PYOPENGL_PLATFORM=darwin` and turns those renderers off, without touching its code. The detector runs on the GPU and the WiLoR model on the CPU (on MPS it aborts, like GVHMR's): ~0.6 s per frame. `--max-frames 30` for a quick test.
 
-Sale `<video>.wilor.npz`: por mano (izquierda, derecha) y cuadro, los parámetros MANO, los 21 puntos 3D en la cámara y la confianza (0 si no vio esa mano). `to_poseclip.py` lo encuentra solo (al lado del `.gvhmr.npz` o en `hands/`) y lo fusiona con el cuerpo de GVHMR en `PoseClip` v2: descarta una mano si su muñeca en cámara queda a más de 0,30 del lado largo de la imagen respecto a la muñeca de GVHMR, pone la orientación de la muñeca (`R_elbow⁻¹ · R_wrist_wilor`) y los 15 ángulos de dedos (`flat_hand_mean=True`) en SMPL-X, y saca los 21 puntos 3D por mano y los contactos de los pies en el espacio del contrato.
+The output is `<video>.wilor.npz`: per hand (left, right) and frame, the MANO parameters, the 21 3D points in the camera and the confidence (0 if it did not see that hand). `to_poseclip.py` finds it on its own (next to the `.gvhmr.npz` or in `hands/`) and fuses it with the GVHMR body into a `PoseClip` v2: it drops a hand if its wrist in the camera lands more than 0.30 of the image's long side away from the GVHMR wrist, sets the wrist orientation (`R_elbow⁻¹ · R_wrist_wilor`) and the 15 finger angles (`flat_hand_mean=True`) in SMPL-X, and outputs the 21 3D points per hand and the foot contacts in the contract's space.
 
-## Primer resultado (2026-11-04)
+## First result (2026-11-04)
 
-`bailar-01` (10,5 s, de frente, cuerpo entero), con `data.quality` sobre los mismos 33 puntos (`to_joints.py` pasa SMPL-X a los índices de MediaPipe):
+`bailar-01` (10.5 s, facing the camera, full body), with `data.quality` on the same 33 points (`to_joints.py` maps SMPL-X to MediaPipe's indices):
 
-| Captura | temblor (m/s²) | pie apoyado que patina (m/s) | pie bajo el piso (cm) | huesos que se estiran | altura (m) |
+| Capture | jitter (m/s²) | planted foot sliding (m/s) | foot below the floor (cm) | bones that stretch | height (m) |
 | --- | --- | --- | --- | --- | --- |
-| MediaPipe (hoy) | 11,4 | 0,29 | 0,2 | 9,6 % | 1,56 |
-| GVHMR | 11,6 | **0,04** | 0,9 | **0,0 %** | **1,64** |
+| MediaPipe (today) | 11.4 | 0.29 | 0.2 | 9.6 % | 1.56 |
+| GVHMR | 11.6 | **0.04** | 0.9 | **0.0 %** | **1.64** |
 
-`jacks-01` (11 s, saltos de tijera, de frente):
+`jacks-01` (11 s, jumping jacks, facing the camera):
 
-| Captura | temblor | patina | bajo el piso | huesos | altura |
+| Capture | jitter | sliding | below the floor | bones | height |
 | --- | --- | --- | --- | --- | --- |
-| MediaPipe (hoy) | 13,4 | 0,28 | 0,3 | 5,7 % | 1,54 |
-| GVHMR | 17,4 | 0,31 | 1,1 | **0,0 %** | 1,74 |
+| MediaPipe (today) | 13.4 | 0.28 | 0.3 | 5.7 % | 1.54 |
+| GVHMR | 17.4 | 0.31 | 1.1 | **0.0 %** | 1.74 |
 
-Esas dos tablas comparan GVHMR **crudo** contra MediaPipe **suavizado** (`data/smooth.py`). Con el mismo suavizado (`to_poseclip.py`, 2026-11-05), GVHMR gana también en temblor:
+Those two tables compare **raw** GVHMR against **smoothed** MediaPipe (`data/smooth.py`). With the same smoothing (`to_poseclip.py`, 2026-11-05), GVHMR also wins on jitter:
 
-| Clip | Captura | temblor | patina | bajo el piso | huesos | altura |
+| Clip | Capture | jitter | sliding | below the floor | bones | height |
 | --- | --- | --- | --- | --- | --- | --- |
-| bailar-01 | MediaPipe | 11,4 | 0,29 | 0,2 | 9,6 % | 1,56 |
-| bailar-01 | GVHMR | **7,1** | **0,05** | 1,1 | **0,3 %** | 1,63 |
-| jacks-01 | MediaPipe | 13,4 | 0,28 | 0,3 | 5,7 % | 1,54 |
-| jacks-01 | GVHMR | **11,7** | 0,25 | 1,2 | **0,3 %** | 1,70 |
+| bailar-01 | MediaPipe | 11.4 | 0.29 | 0.2 | 9.6 % | 1.56 |
+| bailar-01 | GVHMR | **7.1** | **0.05** | 1.1 | **0.3 %** | 1.63 |
+| jacks-01 | MediaPipe | 13.4 | 0.28 | 0.3 | 5.7 % | 1.54 |
+| jacks-01 | GVHMR | **11.7** | 0.25 | 1.2 | **0.3 %** | 1.70 |
 
-Todo el set (2026-11-05, mismo suavizado; temblor en m/s², patina en m/s):
+The whole set (2026-11-05, same smoothing; jitter in m/s², sliding in m/s):
 
-| Clip | temblor MP → GVHMR | patina MP → GVHMR | huesos MP → GVHMR | nota |
+| Clip | jitter MP → GVHMR | sliding MP → GVHMR | bones MP → GVHMR | note |
 | --- | --- | --- | --- | --- |
-| caminar de perfil (el de la web) | 43,2 → **23,5** | 0,87 → **0,40** | 6,4 % → **0,3 %** | avanza a 1,06 m/s (MediaPipe 0,76) |
-| correr de perfil | 93,9 → **31,5** | 3,18 → **0,32** | 12,8 % → **0,6 %** | |
-| caminar alejándose (`caminar-01`) | 11,5 → **4,3** | 0,35 → **0,06** | 4,6 % → **0 %** | se aleja 5,5 m (MediaPipe 2,3 m) |
-| bailar-02 (cámara en mano) | 26,2 → **6,2** | 0,66 → **0,05** | 13,1 % → **0,6 %** | |
-| baile en grupo | 39,9 → **11,4** | 0,89 → **0,21** | 14,5 % → **0,2 %** | |
-| sentarse-02 | 15,1 → **8,0** | 0,23 → **0,03** | 16,1 % → **0,1 %** | |
-| saltos y sentadillas (`caminar-02`) | 44,5 → **33,2** | 0,86 → **0,23** | 11,1 % → **0,8 %** | |
-| saltos en grupo | 10,9 → **6,4** | 0,34 → 0,44 | 6,4 % → **0,1 %** | |
-| correr-01, escalera-02 | MediaPipe vio el cuerpo en 8 % y 22 % de los cuadros | | | GVHMR da los dos enteros |
+| walking from the side (the one on the web) | 43.2 → **23.5** | 0.87 → **0.40** | 6.4 % → **0.3 %** | moves forward at 1.06 m/s (MediaPipe 0.76) |
+| running from the side | 93.9 → **31.5** | 3.18 → **0.32** | 12.8 % → **0.6 %** | |
+| walking away (`caminar-01`) | 11.5 → **4.3** | 0.35 → **0.06** | 4.6 % → **0 %** | moves 5.5 m away (MediaPipe 2.3 m) |
+| bailar-02 (handheld camera) | 26.2 → **6.2** | 0.66 → **0.05** | 13.1 % → **0.6 %** | |
+| group dance | 39.9 → **11.4** | 0.89 → **0.21** | 14.5 % → **0.2 %** | |
+| sentarse-02 | 15.1 → **8.0** | 0.23 → **0.03** | 16.1 % → **0.1 %** | |
+| jumps and squats (`caminar-02`) | 44.5 → **33.2** | 0.86 → **0.23** | 11.1 % → **0.8 %** | |
+| group jumps | 10.9 → **6.4** | 0.34 → 0.44 | 6.4 % → **0.1 %** | |
+| correr-01, escalera-02 | MediaPipe saw the body in 8 % and 22 % of the frames | | | GVHMR gives both in full |
 
-**De frente** (2026-11-05, videos de Pexels bajados para esto, `frente-*` en el manifiesto): MediaPipe casi no avanza y GVHMR sí. `frente-04` (camina 18 s hacia la cámara): MediaPipe 0,3 m, GVHMR 8,1 m. `frente-correr-01` (corre 10 s): MediaPipe 3,0 m, GVHMR 11,9 m. Ojo: caminando GVHMR da 0,27-0,45 m/s, bajo para una caminata normal (~1,2 m/s): probablemente parte del avance se lo atribuye a la cámara, que en estos videos suele retroceder con la persona. Falta medirlo con un video de cámara fija y distancia conocida.
+**Facing the camera** (2026-11-05, Pexels videos downloaded for this, `frente-*` in the manifest): MediaPipe barely moves forward and GVHMR does. `frente-04` (walks 18 s toward the camera): MediaPipe 0.3 m, GVHMR 8.1 m. `frente-correr-01` (runs 10 s): MediaPipe 3.0 m, GVHMR 11.9 m. Careful: walking, GVHMR gives 0.27-0.45 m/s, low for a normal walk (~1.2 m/s): it probably attributes part of the forward motion to the camera, which in these videos often moves back with the person. It still needs to be measured with a fixed-camera video and a known distance.
 
-En los videos de medio cuerpo (`dedos-01`, `saludar-02`, `lavar-*`) GVHMR inventa piernas quietas: su temblor casi cero no es mérito. La altura de GVHMR sale 1,6-1,97 m (MediaPipe 1,4-1,5); algunas parecen altas, falta revisarlo. 4 videos (`caminar-01`, `correr-01`, `escalera-02`, `bailar-grupo-02`) necesitaron `--static`: la odometría SimpleVO no encuentra rasgos en el fondo (mar, cortes de edición) y se cae; `run_set.sh` ya reintenta así.
+In the half-body videos (`dedos-01`, `saludar-02`, `lavar-*`) GVHMR invents still legs: its near-zero jitter is not a merit. GVHMR's height comes out 1.6-1.97 m (MediaPipe 1.4-1.5); some seem tall, it still needs checking. 4 videos (`caminar-01`, `correr-01`, `escalera-02`, `bailar-grupo-02`) needed `--static`: the SimpleVO odometry finds no features in the background (sea, editing cuts) and crashes; `run_set.sh` already retries that way.
 
-Lo único que empeora es el pie bajo el piso (~1 cm): lo arregla el refinamiento físico del plan (pies que no patinan ni atraviesan el piso).
+The only thing that gets worse is the foot below the floor (~1 cm): the plan's physical refinement fixes it (feet that neither slide nor go through the floor).
 
-**Tiempo:** `jacks-01` de cero, 5,5 min para 11 s de video (~30× el tiempo real): seguir a la persona 42 s, ViTPose 2,6 min, el resto el extractor de rasgos y la odometría. Cabe de sobra en el presupuesto de la Mac (24 h por video).
+**Time:** `jacks-01` from scratch, 5.5 min for 11 s of video (~30× real time): tracking the person 42 s, ViTPose 2.6 min, the rest is the feature extractor and the odometry. It fits easily in the Mac's budget (24 h per video).
 
-En el baile, el pie apoyado patina 7 veces menos y los huesos ya no se estiran (es un esqueleto de verdad, SMPL-X). La altura sube a 1,64 m: MediaPipe da 10-20 % de menos. El temblor queda igual y el pie se hunde un poco más (menos de 1 cm). Falta medirlo en todo el set de prueba y de frente caminando hacia la cámara.
+In the dance, the planted foot slides 7 times less and the bones no longer stretch (it is a real skeleton, SMPL-X). The height goes up to 1.64 m: MediaPipe gives 10-20 % less. The jitter stays the same and the foot sinks a bit more (less than 1 cm). It still needs to be measured on the whole test set and facing the camera while walking toward it.
 
-## Uso
+## Usage
 
 ```bash
 data/thirdparty/GVHMR/.venv/bin/python data/capture2/gvhmr_mac.py data/samples/<video>.mp4 --f-mm 24
 data/thirdparty/GVHMR/.venv/bin/python data/capture2/to_poseclip.py data/samples/<video>.gvhmr.npz
 ```
 
-`--static` si la cámara no se mueve (más rápido: no corre la odometría visual). `gvhmr_mac.py` deja `<video>.gvhmr.npz`: parámetros SMPL-X por cuadro en el mundo y en la cámara. `to_poseclip.py` lo pasa a un `PoseClip` v1 (`clips/clip_<video>-gvhmr.json` y `.npz`): los 33 puntos de MediaPipe, girado para que z mire a la cámara (el mundo de GVHMR tiene la gravedad bien pero un giro cualquiera; en nuestros clips la persona miraba a −z) y suavizado como `data/lift.py`. Así lo usan la web, el retargeting y `data.quality` sin cambiar el contrato. Todo el set de prueba, de una (se puede cortar y retomar):
+`--static` if the camera does not move (faster: it does not run the visual odometry). `gvhmr_mac.py` leaves `<video>.gvhmr.npz`: SMPL-X parameters per frame in the world and in the camera. `to_poseclip.py` turns it into a `PoseClip` v1 (`clips/clip_<video>-gvhmr.json` and `.npz`): MediaPipe's 33 points, rotated so z faces the camera (GVHMR's world has gravity right but an arbitrary rotation; in our clips the person faced −z) and smoothed like `data/lift.py`. That way the web, the retargeting and `data.quality` use it without changing the contract. The whole test set in one go (it can be stopped and resumed):
 
 ```bash
 nohup sh data/capture2/run_set.sh > data/capture2/out/run_set.out 2>&1 &
 ```
 
-## Probarlo en la web
+## Try it on the web
 
-En la rama `juan/experimental`, `npm --prefix web run dev` y abrir `#/simulaciones`: la galería tiene cada video dos veces, "MediaPipe (hoy)" y "captura 2.0 (GVHMR)", con el robot imitando cada uno (`web/clips/`, `web/src/preloaded.json`). La demo publicada no cambia.
+On the `juan/experimental` branch, `npm --prefix web run dev` and open `#/simulaciones`: the gallery has each video twice, "MediaPipe (hoy)" and "captura 2.0 (GVHMR)", with the robot imitating each one (`web/clips/`, `web/src/preloaded.json`). The published demo does not change.

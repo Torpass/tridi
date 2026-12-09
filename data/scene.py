@@ -11,7 +11,7 @@ tables, a fridge, a sofa...). Each one is placed on the floor with plain geometr
   the rays through the two bottom corners, its height where the ray through the top of the box passes
   over that point. What the camera cannot see, how deep the object is, comes from a typical size.
 
-The result follows the "Escenas" format of docs/contrato.md: pos = [z, x] of the PoseClip, in
+The result follows the "Scenes" format of docs/contract.md: pos = [z, x] of the PoseClip, in
 the person's meters, so physics/ turns it into solid MuJoCo geometry around the robot. data.extract
 and the server make one next to every clip.
 """
@@ -40,7 +40,8 @@ MIN_CONFIDENCE = 0.35
 
 @dataclass(frozen=True)
 class Kind:
-    label: str  # what physics/ and the web call it (physics/src/scenes.js colors by label)
+    label: str  # what physics/ and the web call it (physics/src/scenes.js colors by label); the
+    # values stay Spanish because physics/src/scenes.js, web/src/props.js and the saved scenes key on them
     shape: str  # "box" | "cylinder"
     depth: float  # m, the typical size along the camera's line of sight, which one image cannot measure
     movable: bool = False
@@ -76,7 +77,7 @@ KINDS: dict[str, Kind] = {
 }
 
 # Rooms with these have tile floors (kitchens, bathrooms): a hint for the world's friction. 0.6 is
-# rubber soles on dry ceramic tile, between "plano" (1.0) and "resbaloso" (0.25 to 0.45).
+# rubber soles on dry ceramic tile, between the "plano" world (1.0) and the "resbaloso" world (0.25 to 0.45).
 TILE_ROOMS = {"refrigerator", "oven", "sink", "toilet"}
 TILE_FRICTION = 0.6
 
@@ -205,19 +206,19 @@ def build_scene(detections: list[tuple[str, float, np.ndarray]], lifted: Lifted,
             continue
         x0, y0, x1, y1 = (float(v) for v in box)
         if y1 >= height - EDGE_PX:
-            skipped.append(f"{kind.label} (cortada abajo)")
+            skipped.append(f"{kind.label} (cut at the bottom)")
             continue
         base_d = d + kind.base
         left, right = _on_plane(_ray(x0, y1, f, c), n, base_d), _on_plane(_ray(x1, y1, f, c), n, base_d)
         mid_ray = _ray((x0 + x1) / 2, y1, f, c)
         front = _on_plane(mid_ray, n, base_d)
         if front is None or left is None or right is None:
-            skipped.append(f"{kind.label} (su base no toca el piso visible)")
+            skipped.append(f"{kind.label} (its base does not touch the visible floor)")
             continue
         w = float(np.linalg.norm(right - left))
         top = _height_over(front, n, _ray((x0 + x1) / 2, y0, f, c)) + kind.base
         if not (0.1 < w < 6 and 0.1 < top < 3):
-            skipped.append(f"{kind.label} (medidas imposibles: {w:.1f} × {top:.1f} m)")
+            skipped.append(f"{kind.label} (impossible size: {w:.1f} × {top:.1f} m)")
             continue
         if kind.max_width:
             w = min(w, kind.max_width)
@@ -235,11 +236,11 @@ def build_scene(detections: list[tuple[str, float, np.ndarray]], lifted: Lifted,
                 moved = next((center + sgn * step * back for sgn in (1, -1)
                               if _clearance(center + sgn * step * back, half, yaw, path) >= PATH_CLEARANCE_M), None)
                 if moved is not None:
-                    notes.append(f"{kind.label} corrida {step:.2f} m fuera del recorrido")
+                    notes.append(f"{kind.label} moved {step:.2f} m off the path")
                     center = moved
                     break
             else:
-                skipped.append(f"{kind.label} (encima del recorrido)")
+                skipped.append(f"{kind.label} (on the path)")
                 continue
         obj = {
             "label": kind.label,
@@ -257,18 +258,18 @@ def build_scene(detections: list[tuple[str, float, np.ndarray]], lifted: Lifted,
     names = {name for name, _, _ in detections}
     tile = bool(names & TILE_ROOMS)
     cam_height = -d
-    why = (f"Detectado con {DETECT_WEIGHTS} en el primer cuadro del clip. Piso: el plano bajo los pies de la "
-           f"persona, con la cámara a {cam_height:.2f} m de altura; cada objeto se apoya donde el rayo por la base "
-           f"de su caja toca ese piso, su ancho y alto se miden en la imagen y el fondo es un tamaño típico. "
-           f"El rumbo sigue el recorrido de la persona. Fricción: "
-           + ("piso de baldosa (cocina o baño)." if tile else "sin pistas, la del mundo."))
+    why = (f"Detected with {DETECT_WEIGHTS} in the clip's first frame. Floor: the plane under the person's "
+           f"feet, with the camera {cam_height:.2f} m high; each object stands where the ray through the bottom "
+           f"of its box meets that floor, its width and height are measured in the image and its depth is a typical size. "
+           f"The heading follows the person's path. Friction: "
+           + ("tile floor (kitchen or bathroom)." if tile else "no hints, the world's."))
     if notes:
         why += " " + "; ".join(notes) + "."
     if skipped:
-        why += " Sin ubicar: " + ", ".join(skipped) + "."
+        why += " Not placed: " + ", ".join(skipped) + "."
     return {
         "id": clip_id,
-        "title": "Lugar del video",
+        "title": "Place in the video",
         "floor": {"friction_hint": TILE_FRICTION if tile else None},
         "objects": objects,
         "why": why,
@@ -290,7 +291,7 @@ def read_frame(video: Path, index: int) -> np.ndarray:
     ok, frame = cap.read()
     cap.release()
     if not ok:
-        raise RuntimeError(f"no se pudo leer el cuadro {index} del video")
+        raise RuntimeError(f"could not read frame {index} of the video")
     return frame
 
 
@@ -301,11 +302,11 @@ def scene_of(video: Path, lifted: Lifted, fps: float, clip_id: str) -> dict:
         h, w = frame.shape[:2]
         return build_scene(detect(frame), lifted, fps, (w, h), clip_id)
     except Exception as e:  # the PoseClip is what matters; a scene is a bonus
-        return empty_scene(clip_id, f"No se pudo estimar el lugar: {e}")
+        return empty_scene(clip_id, f"Could not estimate the place: {e}")
 
 
 def empty_scene(clip_id: str, why: str) -> dict:
-    return {"id": clip_id, "title": "Lugar del video", "floor": {"friction_hint": None}, "objects": [], "why": why}
+    return {"id": clip_id, "title": "Place in the video", "floor": {"friction_hint": None}, "objects": [], "why": why}
 
 
 def write_scene(scene: dict, out: Path) -> Path:

@@ -1,4 +1,4 @@
-// Mirror of the draft in docs/contrato.md, as JSDoc so editors can check it without a build step.
+// Mirror of the draft in docs/contract.md, as JSDoc so editors can check it without a build step.
 // When the contract is accepted, these move to the shared types file (W0.3).
 
 /**

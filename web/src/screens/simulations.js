@@ -1,4 +1,4 @@
-// Ver simulaciones: the gallery of preloaded clips and the stage with the person and the robot.
+// See simulations: the gallery of preloaded clips and the stage with the person and the robot.
 import { mountGallery } from '../gallery.js';
 import { appHeaderHTML, mountAppHeader } from '../header.js';
 import { SCENES, WORLDS } from 'tridi-physics';

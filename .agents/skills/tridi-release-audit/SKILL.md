@@ -76,11 +76,11 @@ Run all 12 checks and record `PASS`, `WARN`, or `FAIL` with exact counts/paths:
    - Scan `git diff origin/main..HEAD` for hardcoded credentials, tokens, or accidental debug flags.
    - Check `npm --prefix web audit --omit=dev` and `npm --prefix physics audit --omit=dev`.
 9. **YC Truth & Public Mirror Boundary (`AGENTS.md`):**
-   - Any metric or claim added to customer/YC-facing surfaces must match [`yc/verdad-hoy.md`](../../../yc/verdad-hoy.md).
+   - Any metric or claim added to customer/YC-facing surfaces must match [`yc/truth-today.md`](../../../yc/truth-today.md).
    - Confirm `yc/` remains strictly in private `juanevillam/tridi` (`origin`) and is never staged for `Torpass/tridi`.
 10. **2-Layer Documentation Auto-Sync (`AGENTS.md`):**
-    - Confirm session log in `docs/bitacora/` is updated.
-    - If tasks in `docs/ROADMAP.md`, robot models, schemas (`docs/contrato.md`), or infra (`docs/infra-and-security.md`, `docs/architecture-and-sim2real.md`) changed, confirm Layer 1 (`docs/ROADMAP.md`, `docs/estado.md`) and Layer 2 (`docs/*.md` + live `#/docs` screen) are updated in the same branch.
+    - Confirm session log in `docs/log/` is updated.
+    - If tasks in `docs/ROADMAP.md`, robot models, schemas (`docs/contract.md`), or infra (`docs/infra-and-security.md`, `docs/architecture-and-sim2real.md`) changed, confirm Layer 1 (`docs/ROADMAP.md`, `docs/status.md`) and Layer 2 (`docs/*.md` + live `#/docs` screen) are updated in the same branch.
 11. **Live Production Smoke Check:**
     - Load the app in browser across `#/`, `#/simulations`, `#/delivery`, `#/assembler`, `#/milestones`, `#/docs`, `#/team`:
     - Confirm `0` console errors, `0` failed network requests (`404`/`500`), G1 stands upright on `#/`, and switching `ES` ↔ `EN` works cleanly.

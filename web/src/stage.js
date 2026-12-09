@@ -4,12 +4,12 @@
 //
 // The robot repeats the clip (its RobotMotion: saved for the preloaded clips, computed here from the
 // PoseClip for any other) in step with the
-// skeleton, and has a trained policy loaded: "Empujar" drops the clip and shows the policy
-// keeping the robot up. "Empezar de nuevo" puts both back at the start of the clip. "Mundo" puts
+// skeleton, and has a trained policy loaded: "Push" drops the clip and shows the policy
+// keeping the robot up. "Start over" puts both back at the start of the clip. "World" puts
 // the robot on another floor, grip, wind, mass and motor strength (physics/worlds); leaving the
 // screen puts it back on flat ground, since the app shares one robot.
 //
-// For a clip with an imitation policy (policies.js IMITATIONS), "Robot entrenado con" also offers
+// For a clip with an imitation policy (policies.js IMITATIONS), "Robot trained with" also offers
 // it: the robot then does the clip itself, with physics, from its first pose, and the skeleton
 // follows the robot's clock (view.clipTime) instead of the other way around.
 import * as THREE from 'three';
@@ -841,7 +841,7 @@ export function mountStage(root, { initialRobot = 'unitree_g1' } = {}) {
       await physicsFor(current.clip);
       if (disposed) return;
     }
-    copyCurrent(); // the puppet reference, ready for the "sin física" mode
+    copyCurrent(); // the puppet reference, ready for the "Without physics" mode
   });
 
   root.querySelectorAll('[data-quick-robot]').forEach((btn) => {
@@ -887,7 +887,7 @@ export function mountStage(root, { initialRobot = 'unitree_g1' } = {}) {
     };
   }
 
-  // Live Arduino UNO WebSerial bridge + gesture command buttons (robot_gestos.ino @ 9600 baud).
+  // Live Arduino UNO WebSerial bridge + gesture command buttons (robot_gestures.ino @ 9600 baud).
   let serialWriter = null;
   let serialReader = null;
   let serialPort = null;

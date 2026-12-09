@@ -1,4 +1,4 @@
-// A whole PoseClip (data/) -> a RobotMotion (docs/contrato.md): one G1 qpos row per frame, with
+// A whole PoseClip (data/) -> a RobotMotion (docs/contract.md): one G1 qpos row per frame, with
 // the pelvis following the person's path and heading. It is the reference the training imitates,
 // and what the web plays next to the person in the gallery.
 //

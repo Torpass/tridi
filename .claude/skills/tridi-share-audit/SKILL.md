@@ -33,7 +33,7 @@ Three non-negotiable contracts (ported from `~/Code/portfolio`):
 Extract `<title>`, `<meta ...>`, `<link rel="canonical">`, and `<script type="application/ld+json">` from `web/dist/index.html` and check against every network's rules:
 
 - **`<title>`:** Concise, brand-first (`Tridi — ...`), `< 60` characters.
-- **`meta[name="description"]` & `og:description` & `twitter:description`:** Complete sentence, `< 160` characters for search and `< 200` for social cards, no mid-word truncation, aligned with [`yc/verdad-hoy.md`](../../../yc/verdad-hoy.md).
+- **`meta[name="description"]` & `og:description` & `twitter:description`:** Complete sentence, `< 160` characters for search and `< 200` for social cards, no mid-word truncation, aligned with [`yc/truth-today.md`](../../../yc/truth-today.md).
 - **`og:title`, `og:type="website"`, `og:url="https://trytridi.com/"`, `<link rel="canonical" href="https://trytridi.com/">`:** Absolute `https://trytridi.com/` URLs.
 - **`twitter:card="summary_large_image"` & `twitter:image` & `og:image`:** Absolute `https://trytridi.com/...` URL, plus `og:image:width="1200"`, `og:image:height="630"`, and `og:image:alt`.
 - **Theme color & Favicon:** `meta[name="theme-color" content="#08090b"]`, SVG/PNG favicon resolving in `web/dist/`.

@@ -11,7 +11,7 @@ One shared physics engine (`MuJoCo` in Python for PPO reinforcement learning and
 - **Factory & CAD Assembler (`P&ID .dxf` + `.stl`):** [trytridi.com/#/assembler](https://trytridi.com/#/assembler)
 - **Real-World Sim-to-Real Case Studies:** [trytridi.com/#/milestones](https://trytridi.com/#/milestones)
 - **Executive Roadmap & Team Task Board:** [`docs/ROADMAP.md`](docs/ROADMAP.md) · **Documentation Index:** [`docs/README.md`](docs/README.md)
-- **Brand Manual (by José Alejandro):** [`docs/pitch/manual-de-marca-tridi.pdf`](docs/pitch/manual-de-marca-tridi.pdf) · **Platanus Hack 26 Pitch Deck:** [`docs/pitch/tridi-pitch.pdf`](docs/pitch/tridi-pitch.pdf)
+- **Brand Manual (by José Alejandro):** [`docs/pitch/tridi-brand-manual.pdf`](docs/pitch/tridi-brand-manual.pdf) · **Platanus Hack 26 Pitch Deck:** [`docs/pitch/tridi-pitch.pdf`](docs/pitch/tridi-pitch.pdf)
 - **Y Combinator Winter 2027 Application (Private):** [`yc/README.md`](yc/README.md) · [`yc/yc-w27-reference.md`](yc/yc-w27-reference.md)
 
 ## Layout
@@ -22,8 +22,8 @@ One shared physics engine (`MuJoCo` in Python for PPO reinforcement learning and
 | `physics/` | **MuJoCo WASM Engine & Assemblers** — `Unitree G1`/`H1` humanoids, `luigi_lab3`/`luigi_lab4` rovers, `factory_cell` packaging line, 14 hardware catalog components (`physics/components/catalog.json`), `ISA-5.1` catalog (`isa_standard.json`), and deterministic CAD/P&ID assemblers (`assembler.js`, `pid_assembler.js`) → [README](physics/README.md) |
 | `training/` | **RL Training & Sim-to-Real Compilers** — PPO / DeepMimic training (`ppo.py`, `imitate.py`, `multiclip.py`, `luigi_lab4_env.py`), 11 pretrained `ONNX` policies (`training/policies/`), `ONNX → C99 / Arduino (.ino)` compiler (`export_mcu.py`), and `PLC (.scl / .L5K)` exporter (`export_plc.py`) → [README](training/README.md) |
 | `web/` | **Production Web App (`trytridi.com`)** — bilingual ES/EN SPA built with Three.js + MuJoCo WASM + Vite (`Landing`, `Simulations`, `Factory Assembler`, `Live Camera`, `Upload Video`, `Delivery & Code`, `Case Studies`) → [web/](web/) |
-| `docs/` | **2-Layer Documentation & Raw Archive** — Layer 1 human entry & roadmap ([`docs/README.md`](docs/README.md), [`docs/ROADMAP.md`](docs/ROADMAP.md), [`docs/estado.md`](docs/estado.md)), Layer 2 engineering manuals ([`docs/architecture-and-sim2real.md`](docs/architecture-and-sim2real.md), [`docs/infra-and-security.md`](docs/infra-and-security.md), [`docs/contrato.md`](docs/contrato.md)), and raw pitch/brand/meeting archives (`docs/pitch/`, `docs/reuniones/`) |
-| `yc/` | **Y Combinator W27 Dossier (Private)** — verbatim submitted application (`yc-w27-reference.md`), verified metrics (`verdad-hoy.md`), competitor breakdown (`competidores.md`), and founder scripts → [README](yc/README.md) |
+| `docs/` | **2-Layer Documentation & Raw Archive** — Layer 1 human entry & roadmap ([`docs/README.md`](docs/README.md), [`docs/ROADMAP.md`](docs/ROADMAP.md), [`docs/status.md`](docs/status.md)), Layer 2 engineering manuals ([`docs/architecture-and-sim2real.md`](docs/architecture-and-sim2real.md), [`docs/infra-and-security.md`](docs/infra-and-security.md), [`docs/contract.md`](docs/contract.md)), and raw pitch/brand/meeting archives (`docs/pitch/`, `docs/meetings/`) |
+| `yc/` | **Y Combinator W27 Dossier (Private)** — verbatim submitted application (`yc-w27-reference.md`), verified metrics (`truth-today.md`), competitor breakdown (`competitors.md`), and founder scripts → [README](yc/README.md) |
 | `scripts/` | **Git, Cloud & Audit Automation** — branch setup (`setup.sh`), squash-merge shipper (`ship.sh`), Cloudflare DNS/WAF/Pages idempotent provisioner (`cloudflare-setup.mjs`), and session bitácora hooks |
 
 ## Three Verticals on One Physics Engine
@@ -56,20 +56,20 @@ uv run --project training python -m training.export_plc --dxf data/pid_samples/0
 - **Layer 1 (Human Entry, Strategy & Team Roadmap):**
   - [`docs/README.md`](docs/README.md) — master index separating active daily docs from historical/raw context archives.
   - [`docs/ROADMAP.md`](docs/ROADMAP.md) — 3-minute executive summary, status of every production surface, ASCII architecture diagram, and team task board (`J-*`, `P-*`, `C-*`, `A-*`).
-  - [`docs/estado.md`](docs/estado.md) — live status per area (`data/`, `physics/`, `training/`, `web/`, `yc/`).
+  - [`docs/status.md`](docs/status.md) — live status per area (`data/`, `physics/`, `training/`, `web/`, `yc/`).
 - **Layer 2 (Deep Engineering Manuals):**
   - [`docs/architecture-and-sim2real.md`](docs/architecture-and-sim2real.md) — full technical manual for Capture 2.0, MuJoCo retargeting, PPO/Mimic training, `ONNX → C99` MCU compiler, `P&ID (.dxf) → ISA-5.1 + 3D + PLC` pipeline, and 3D stage architecture.
   - [`docs/infra-and-security.md`](docs/infra-and-security.md) — Namecheap, Cloudflare DNS/SSL/HSTS/WAF/Pages (`trytridi.com`), anti-spoofing (`SPF`/`DMARC`), GitHub Actions CI/CD, and video tunnel architecture.
-  - [`docs/contrato.md`](docs/contrato.md) — shared JSON schemas (`PoseClip`, `RobotMotion`, `DeliveryManifest`, `HardwareCatalog`, `IsaEquipmentGraph`).
+  - [`docs/contract.md`](docs/contract.md) — shared JSON schemas (`PoseClip`, `RobotMotion`, `DeliveryManifest`, `HardwareCatalog`, `IsaEquipmentGraph`).
 - **Raw Context Archive (Brand, Pitch, Field Meetings & Audio):**
-  - [`docs/pitch/manual-de-marca-tridi.pdf`](docs/pitch/manual-de-marca-tridi.pdf) (Brand Manual designed by **José Alejandro**) & [`docs/marca.md`](docs/marca.md).
+  - [`docs/pitch/tridi-brand-manual.pdf`](docs/pitch/tridi-brand-manual.pdf) (Brand Manual designed by **José Alejandro**) & [`docs/brand.md`](docs/brand.md).
   - [`docs/pitch/tridi-pitch.pdf`](docs/pitch/tridi-pitch.pdf) (Platanus Hack 26 official pitch deck).
-  - [`docs/reunion-zaka.md`](docs/reunion-zaka.md) + raw audio [`docs/reuniones/2026-11-12-reunion-zaka-audio.m4a`](docs/reuniones/2026-11-12-reunion-zaka-audio.m4a) + raw Whisper transcript [`docs/reuniones/2026-11-12-reunion-zaka-transcripcion-raw.txt`](docs/reuniones/2026-11-12-reunion-zaka-transcripcion-raw.txt).
-  - [`docs/caso-luigi-sim2real.md`](docs/caso-luigi-sim2real.md) (Luigi Lab 3 & Lab 4 physical Sim-to-Real manual).
+  - [`docs/zaka-meeting.md`](docs/zaka-meeting.md) + raw audio [`docs/meetings/2026-11-12-zaka-meeting-audio.m4a`](docs/meetings/2026-11-12-zaka-meeting-audio.m4a) + raw Whisper transcript [`docs/meetings/2026-11-12-zaka-meeting-raw-transcript.txt`](docs/meetings/2026-11-12-zaka-meeting-raw-transcript.txt).
+  - [`docs/luigi-sim2real-case.md`](docs/luigi-sim2real-case.md) (Luigi Lab 3 & Lab 4 physical Sim-to-Real manual).
 
 ## Standards & Team
 
-[`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) define the mandatory git workflow (never commit on `main`, small conventional commits, automatic 2-layer documentation sync before shipping, and session logs in `docs/bitacora/`). **`yc/` is strictly private to `juanevillam/tridi` and must never be pushed to any public mirror.**
+[`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) define the mandatory git workflow (never commit on `main`, small conventional commits, automatic 2-layer documentation sync before shipping, and session logs in `docs/log/`). **`yc/` is strictly private to `juanevillam/tridi` and must never be pushed to any public mirror.**
 
 - **Pastor Jiménez** ([@torpass](https://github.com/torpass)) — CEO · Physics Engine, Retargeting, 3D Render & Hardware Catalog (`physics/`, `training/`)
 - **Juan Esteban Villa Mendoza** ([@juanevillam](https://github.com/juanevillam)) — CTO · Data Pipeline, RL/MCU/PLC Compilers, Web Architecture & Infra/Security (`data/`, `training/`, `web/`, `docs/`)

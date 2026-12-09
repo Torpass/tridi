@@ -3,8 +3,8 @@
 The Mac opens a session (POST /live) and shows its id in a QR; the phone posts the poses MediaPipe
 finds in its camera, in small batches (POST /live/{id}/poses); the Mac long-polls them
 (GET /live/{id}/poses) and feeds them to the robot as if they came from its own webcam. The API,
-the frame format and the reason for every number are in docs/contrato.md ("El teléfono como
-cámara"). Nothing is stored: a session keeps its last few seconds of frames and is forgotten after a
+the frame format and the reason for every number are in docs/contract.md ("The phone as a
+camera"). Nothing is stored: a session keeps its last few seconds of frames and is forgotten after a
 few minutes without traffic. data/server.py mounts this router; data/check_relay.py tests it alone,
 without the video models.
 """
@@ -94,7 +94,7 @@ def sweep(now: float) -> None:
 def _session(session_id: str) -> Session:
     s = sessions.get(session_id) if SESSION_ID.match(session_id) else None
     if s is None:
-        raise HTTPException(404, "la sesión de la cámara no existe o ya terminó")
+        raise HTTPException(404, "the camera session does not exist or has already ended")
     return s
 
 
@@ -104,15 +104,15 @@ def _number(x) -> bool:
 
 def _points(value, what: str, i: int, count: int = JOINTS, dims: int = 3) -> str | None:
     if not isinstance(value, list) or len(value) != count:
-        return f"el cuadro {i} debe traer {count} puntos en {what}"
+        return f"frame {i} must have {count} points in {what}"
     if not all(isinstance(p, list) and len(p) == dims and all(_number(v) for v in p) for p in value):
-        return f"cada punto de {what} del cuadro {i} debe ser {dims} números"
+        return f"each point of {what} in frame {i} must be {dims} numbers"
     return None
 
 
 def _hands(value, i: int, what: str = "hands", dims: int = 3) -> str | None:
     if not isinstance(value, dict):
-        return f"{what} del cuadro {i} debe ser un objeto {{left, right}}"
+        return f"{what} of frame {i} must be an object {{left, right}}"
     for side in ("left", "right"):
         h = value.get(side)
         if h is not None:
@@ -125,17 +125,17 @@ def _hands(value, i: int, what: str = "hands", dims: int = 3) -> str | None:
 def _clean_batch(batch) -> tuple[dict | None, str | None]:
     """The batch with only the contract's keys, or what is wrong with it."""
     if not isinstance(batch, dict):
-        return None, "el cuerpo debe ser un lote (un objeto JSON)"
+        return None, "the body must be a batch (a JSON object)"
     size = [batch.get(k) for k in ("width", "height")]
     if not all(_number(v) and v > 0 for v in size):
-        return None, "width y height deben ser números mayores que 0"
+        return None, "width and height must be numbers greater than 0"
     frames = batch.get("frames")
     if not isinstance(frames, list) or not frames:
-        return None, "frames debe tener al menos un cuadro"
+        return None, "frames must have at least one frame"
     clean = []
     for i, f in enumerate(frames):
         if not isinstance(f, dict) or not _number(f.get("t")):
-            return None, f"el cuadro {i} debe tener t"
+            return None, f"frame {i} must have t"
         frame = {"t": f["t"]}
         if "world" in f or "image" in f:  # without both, a frame with no body in it
             problem = _points(f.get("world"), "world", i) or _points(f.get("image"), "image", i)
@@ -155,7 +155,7 @@ def _clean_batch(batch) -> tuple[dict | None, str | None]:
         if "jpeg" in f:
             jpeg = f["jpeg"]
             if not isinstance(jpeg, str) or len(jpeg) > MAX_JPEG_CHARS or not BASE64.match(jpeg):
-                return None, f"la imagen del cuadro {i} debe ser un JPEG en base64 de menos de {MAX_JPEG_CHARS // 1024} KB"
+                return None, f"the image of frame {i} must be a base64 JPEG under {MAX_JPEG_CHARS // 1024} KB"
             frame["jpeg"] = jpeg
         clean.append(frame)
     return {"width": int(size[0]), "height": int(size[1]), "frames": clean}, None
@@ -166,7 +166,7 @@ async def create_session() -> dict:
     now = time.time()
     sweep(now)
     if len(sessions) >= MAX_SESSIONS:
-        raise HTTPException(503, f"ya hay {MAX_SESSIONS} sesiones de cámara abiertas: prueba en unos minutos")
+        raise HTTPException(503, f"there are already {MAX_SESSIONS} camera sessions open: try again in a few minutes")
     sid = "".join(secrets.choice(ID_ALPHABET) for _ in range(ID_LENGTH))
     sessions[sid] = Session(sid, now)
     return {"session_id": sid, "ttl_s": TTL_S}
@@ -179,11 +179,11 @@ async def post_poses(session_id: str, request: Request) -> dict:
     async for part in request.stream():
         body += part
         if len(body) > MAX_BATCH_BYTES:
-            raise HTTPException(413, f"el lote pesa más de {MAX_BATCH_BYTES // 1024} KB")
+            raise HTTPException(413, f"the batch is larger than {MAX_BATCH_BYTES // 1024} KB")
     try:
         batch = json.loads(body)
     except (json.JSONDecodeError, UnicodeDecodeError):
-        raise HTTPException(400, "el cuerpo no es JSON")
+        raise HTTPException(400, "the body is not JSON")
     batch, problem = _clean_batch(batch)
     if problem:
         raise HTTPException(400, problem)
@@ -231,7 +231,7 @@ async def get_poses(session_id: str, since: int = 0, wait: int = 0) -> dict:
 @router.delete("/live/{session_id}", status_code=204)
 async def delete_session(session_id: str) -> Response:
     if not SESSION_ID.match(session_id):
-        raise HTTPException(404, "la sesión de la cámara no existe o ya terminó")
+        raise HTTPException(404, "the camera session does not exist or has already ended")
     s = sessions.pop(session_id, None)
     if s:
         s.changed.set()  # a Mac waiting on it answers now, and gets 404 on its next request
@@ -252,7 +252,7 @@ async def live_ws(websocket: WebSocket, session_id: str, role: str = "mac", sinc
             while True:
                 raw = await websocket.receive_text()
                 if len(raw) > MAX_BATCH_BYTES:
-                    await websocket.send_json({"error": f"el lote pesa más de {MAX_BATCH_BYTES // 1024} KB"})
+                    await websocket.send_json({"error": f"the batch is larger than {MAX_BATCH_BYTES // 1024} KB"})
                     continue
                 try:
                     batch = json.loads(raw)

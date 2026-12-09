@@ -1,5 +1,5 @@
 // La entrega de un clip (#/delivery, #/delivery/<clip id>): what a client takes away once a video has
-// been trained, on one screen. The format is docs/contrato.md, "La entrega de un clip": delivery.json
+// been trained, on one screen. The format is docs/contract.md, "La entrega de un clip": delivery.json
 // sums up the policy and its test in four worlds, replay.json has every test episode at 25 Hz, and
 // `files` lists the downloads. The preloaded deliveries (data/deliveries/) are bundled, so they work
 // on any static host; any other clip is asked of the video server.
@@ -82,7 +82,7 @@ const CLIP_ID = /^clip_[A-Za-z0-9_-]+$/;
 // A file of a delivery: a bare name, so it can only point inside the delivery's folder.
 const FILE_NAME = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)+$/;
 
-// The dataset has one row per policy decision (20 ms, docs/contrato.md) and the first is written
+// The dataset has one row per policy decision (20 ms, docs/contract.md) and the first is written
 // after the first decision; replay.json keeps every other row, so replay row i is at
 // FIRST_ROW_S + i / hz seconds, (2i + 1) / 50 at 25 Hz. Halving can drop the episode's last row, and
 // the delivery may append it: a replay with more rows than that rule fits in the episode's
@@ -122,7 +122,7 @@ const LANES = [
   { key: 'height', name: 'laneHeight', short: 'laneHeightShort', unit: 'm', digits: 2, limit: FALL_HEIGHT_M, limitLabel: 'laneHeightLimit', limitShort: 'laneHeightLimitShort' },
 ];
 
-// The world parameters drawn per episode (docs/contrato.md, "Mundos"). push_n is the strongest of
+// The world parameters drawn per episode (docs/contract.md, "Mundos"). push_n is the strongest of
 // the episode's random pushes. name: a key of strings/delivery.js.
 const PARAMS = [
   { key: 'friction', name: 'paramFriction', digits: 2, prefix: '', unit: '' },
@@ -176,7 +176,7 @@ class DeliveryError extends Error {
 }
 
 /**
- * Finds a delivery: the bundled copy first, then the video server's (docs/contrato.md).
+ * Finds a delivery: the bundled copy first, then the video server's (docs/contract.md).
  * @returns {{ manifest: object, source: 'static' | 'server', url(name: string): string | null }}
  */
 async function loadDelivery(clipId, api, signal) {

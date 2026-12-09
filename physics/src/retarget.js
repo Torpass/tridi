@@ -1,5 +1,5 @@
 // Retargeting: a human pose (from createPoseTracker) -> the joint angles of the Unitree G1, as
-// one MuJoCo qpos row (the RobotMotion row of docs/contrato.md).
+// one MuJoCo qpos row (the RobotMotion row of docs/contract.md).
 //
 // The method is Sombra's (src/robot.js there): body frames from the shoulders and hips, then
 // coordinate-descent IK on the robot's real kinematic chain instead of closed-form formulas, so
@@ -39,7 +39,7 @@ const HIP_TWIST_PENALTY = 0.02;
 // -21..12 to -12..7 (a person walking turns it about 10).
 const SHOULDER_TWIST_PENALTY = 0.05;
 // Live, a person facing the camera has the shoulder line across the image, not along its depth, and
-// 0.05 kept the arm's twist at ~17% of what a raised forearm needs (docs/investigacion/
+// 0.05 kept the arm's twist at ~17% of what a raised forearm needs (docs/research/
 // 2026-10-24-manos-y-dedos-en-vivo.md): waving or arms up came out flattened. Facing the camera
 // the penalty drops to this, and it grows back to 0.05 as the person turns to profile.
 const SHOULDER_TWIST_FACING = 0.005;

@@ -1,7 +1,7 @@
 // Headless check of the arm gestures a person makes in front of the live camera: each one is a
 // synthetic person in MediaPipe's format, hands included (wrist, pinky, index and thumb points),
 // and each says what the G1 must do with it. Palms that face forward or back, elbows raised to the
-// sides or toward the camera, punches and waves (docs/investigacion/2026-10-24-brazos-humanos-en-vivo.md).
+// sides or toward the camera, punches and waves (docs/research/2026-10-24-brazos-humanos-en-vivo.md).
 // Run: npm run check
 import * as THREE from 'three';
 import { loadG1Node } from './node-model.mjs';

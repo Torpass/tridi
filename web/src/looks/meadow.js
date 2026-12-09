@@ -1,4 +1,4 @@
-// "Viento" drawn as an open meadow at golden hour: tall grass that bends and ripples in gusts the
+// The "Wind" world (viento) drawn as an open meadow at golden hour: tall grass that bends and ripples in gusts the
 // way the wind blows, a flag beside the path, and wind turbines on the hills that turn with the
 // wind's speed. The wind itself shows as currents (currents.js). The physics is the flat floor
 // with the wind pushing the torso (physics/worlds/viento.json); the grass is scenery the robot

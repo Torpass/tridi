@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tridi · Catálogo 3D de Hardware, Assembler &amp; Simulador (P-1 a P-4)</title>
+    <title>Tridi · 3D Hardware Catalog, Assembler &amp; Simulator (P-1 to P-4)</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -12,140 +12,140 @@
         <span class="brand-dot"></span>
         <div>
           <h1>Tridi Hardware Studio</h1>
-          <p>P-1 Catálogo 3D Sincronizado · P-3 Assembler CAD+Código · P-2/P-4 Simulación MuJoCo</p>
+          <p>P-1 Synced 3D Catalog · P-3 CAD+Code Assembler · P-2/P-4 MuJoCo Simulation</p>
         </div>
       </div>
 
       <div class="mode-tabs" role="tablist">
         <button id="tab-catalog" class="mode-tab active" data-tab="catalog" type="button">
-          1. Catálogo 3D de Componentes (P-1)
+          1. 3D Component Catalog (P-1)
         </button>
         <button id="tab-assembler" class="mode-tab" data-tab="assembler" type="button">
-          2. Ensamblador Paso a Paso (P-3)
+          2. Step-by-Step Assembler (P-3)
         </button>
         <button id="tab-arena" class="mode-tab" data-tab="arena" type="button">
-          3. Simulador en Arena (P-2 / P-4)
+          3. Arena Simulator (P-2 / P-4)
         </button>
       </div>
     </header>
 
     <main id="workspace">
-      <!-- PANEL IZQUIERDO: cambia según la pestaña activa -->
+      <!-- LEFT PANEL: changes with the active tab -->
       <aside id="left-panel" class="side-panel">
-        <!-- Vista 1: Lista del Catálogo 3D -->
+        <!-- View 1: 3D Catalog list -->
         <div id="left-catalog" class="panel-view">
           <div class="panel-header">
-            <h2>Componentes de Hardware</h2>
-            <span class="sync-pill">✓ Sincronizado: Wokwi + Menagerie</span>
+            <h2>Hardware Components</h2>
+            <span class="sync-pill">✓ Synced: Wokwi + Menagerie</span>
           </div>
           <p class="panel-help">
-            Haz clic en cualquier componente para <strong>ver su modelo 3D aislado</strong> en el centro y mover su eje o sensor.
+            Click any component to <strong>see its isolated 3D model</strong> in the center and move its axis or sensor.
           </p>
-          <select id="cat-filter" aria-label="Filtrar categoría">
-            <option value="">Todas las categorías (14 componentes)</option>
-            <option value="actuators">Motores, Servos y Actuadores</option>
-            <option value="sensors">Sensores (Ultrasonido / Ópticos)</option>
-            <option value="mcus">Microcontroladores y PLC</option>
-            <option value="drivers">Drivers de Potencia (Puentes H)</option>
-            <option value="structures">Ruedas TPU y Estructuras</option>
+          <select id="cat-filter" aria-label="Filter category">
+            <option value="">All categories (14 components)</option>
+            <option value="actuators">Motors, Servos and Actuators</option>
+            <option value="sensors">Sensors (Ultrasonic / Optical)</option>
+            <option value="mcus">Microcontrollers and PLC</option>
+            <option value="drivers">Power Drivers (H-Bridges)</option>
+            <option value="structures">TPU Wheels and Structures</option>
           </select>
           <div id="cat-list" class="card-list"></div>
         </div>
 
-        <!-- Vista 2: Piezas CAD (.stl) del Usuario en el Assembler -->
+        <!-- View 2: User CAD parts (.stl) in the Assembler -->
         <div id="left-assembler" class="panel-view" hidden>
           <div class="panel-header">
-            <h2>Paso 1 · Piezas CAD (.stl)</h2>
-            <span class="sync-pill">7 mallas de Luigi Lab 4</span>
+            <h2>Step 1 · CAD Parts (.stl)</h2>
+            <span class="sync-pill">7 meshes from Luigi Lab 4</span>
           </div>
           <p class="panel-help">
-            Un archivo <code>.stl</code> es solo plástico inerte. Haz clic en cada pieza para <strong>resaltarla en 3D</strong> y ver qué componente del catálogo le da física:
+            A <code>.stl</code> file is just inert plastic. Click each part to <strong>highlight it in 3D</strong> and see which catalog component gives it physics:
           </p>
           <div class="explode-box">
             <div class="row-between">
-              <label for="explode-slider"><strong>Vista Explosionada 3D:</strong></label>
+              <label for="explode-slider"><strong>3D Exploded View:</strong></label>
               <span id="explode-val">0%</span>
             </div>
             <input id="explode-slider" type="range" min="0" max="100" value="0" />
           </div>
-          <button id="show-all-parts" class="secondary-btn" type="button">Ver todas las piezas juntas</button>
+          <button id="show-all-parts" class="secondary-btn" type="button">Show all parts together</button>
           <div id="stl-parts-list" class="card-list"></div>
         </div>
 
-        <!-- Vista 3: Selector de Escenario en el Simulador -->
+        <!-- View 3: Scenario picker in the Simulator -->
         <div id="left-arena" class="panel-view" hidden>
           <div class="panel-header">
-            <h2>Escenarios Físicos</h2>
+            <h2>Physical Scenarios</h2>
             <span class="sync-pill">MuJoCo WASM 500 Hz</span>
           </div>
           <p class="panel-help">
-            Elige qué máquina o robot quieres probar en la arena física:
+            Choose which machine or robot you want to test in the physics arena:
           </p>
           <div id="arena-models-list" class="card-list">
             <div class="item-card active" data-scene="luigi_lab4/scene.xml">
-              <div class="item-title"><strong>Luigi Lab 4 · Cuello Servo SG90 (P-2)</strong> <span class="badge">Móvil</span></div>
-              <div class="item-sub">7 piezas .stl + 2 motores TT (D5/D6) + Servo SG90 (D9) escaneando a ±70° con HC-SR04 (INT1 en D3).</div>
+              <div class="item-title"><strong>Luigi Lab 4 · SG90 Servo Neck (P-2)</strong> <span class="badge">Mobile</span></div>
+              <div class="item-sub">7 .stl parts + 2 TT motors (D5/D6) + SG90 servo (D9) scanning at ±70° with HC-SR04 (INT1 on D3).</div>
             </div>
             <div class="item-card" data-scene="factory_cell/scene.xml">
-              <div class="item-title"><strong>Celda Industrial de Empaque (P-4)</strong> <span class="badge">Fábrica</span></div>
-              <div class="item-sub">Cinta transportadora + pistón neumático alineador + prensa selladora vertical cronometrada con 3 sensores ópticos.</div>
+              <div class="item-title"><strong>Industrial Packaging Cell (P-4)</strong> <span class="badge">Factory</span></div>
+              <div class="item-sub">Conveyor belt + pneumatic aligner piston + timed vertical sealing press with 3 optical sensors.</div>
             </div>
             <div class="item-card" data-scene="luigi_lab3/scene.xml">
-              <div class="item-title"><strong>Luigi Lab 3 · Explorador Fijo</strong> <span class="badge">Móvil</span></div>
-              <div class="item-sub">6 piezas .stl + HC-SR04 fijo + radar óptico I2C APDS-9960.</div>
+              <div class="item-title"><strong>Luigi Lab 3 · Fixed Explorer</strong> <span class="badge">Mobile</span></div>
+              <div class="item-sub">6 .stl parts + fixed HC-SR04 + I2C APDS-9960 optical radar.</div>
             </div>
             <div class="item-card" data-scene="scene.xml">
-              <div class="item-title"><strong>Unitree G1 · Humanoide 29 DOF</strong> <span class="badge">Humanoide</span></div>
-              <div class="item-sub">Política de equilibrio e imitación desde video humano.</div>
+              <div class="item-title"><strong>Unitree G1 · 29 DOF Humanoid</strong> <span class="badge">Humanoid</span></div>
+              <div class="item-sub">Balance policy and imitation from human video.</div>
             </div>
           </div>
         </div>
       </aside>
 
-      <!-- CENTRO: VISOR 3D INTERACTIVO + BARRA DE CONTROL CONTEXTUAL -->
+      <!-- CENTER: INTERACTIVE 3D VIEWER + CONTEXTUAL CONTROL BAR -->
       <section id="stage">
         <div id="stage-banner">
-          <strong id="stage-title">Cargando visor 3D…</strong>
-          <span id="stage-subtitle">Arrastra con el mouse para rotar · Rueda para zoom</span>
+          <strong id="stage-title">Loading 3D viewer…</strong>
+          <span id="stage-subtitle">Drag with the mouse to rotate · Wheel to zoom</span>
         </div>
 
         <canvas id="view"></canvas>
 
-        <!-- Controles inferiores sobre el canvas 3D -->
+        <!-- Bottom controls over the 3D canvas -->
         <div id="stage-controls">
-          <!-- Control para Pestaña 1 (Probar eje/ángulo del componente aislado) -->
+          <!-- Control for Tab 1 (test the axis/angle of the isolated component) -->
           <div id="ctrl-catalog" class="ctrl-bar">
-            <label for="comp-joint-slider"><strong id="comp-slider-label">Probar actuador / rotación 3D:</strong></label>
+            <label for="comp-joint-slider"><strong id="comp-slider-label">Test actuator / 3D rotation:</strong></label>
             <input id="comp-joint-slider" type="range" min="-100" max="100" value="0" />
             <span id="comp-joint-readout">0.00 rad (0°)</span>
-            <button id="comp-auto-sweep" class="small-btn on" type="button">Movimiento Automático: ON</button>
+            <button id="comp-auto-sweep" class="small-btn on" type="button">Automatic Motion: ON</button>
           </div>
 
-          <!-- Control para Pestaña 2 (Assembler) -->
+          <!-- Control for Tab 2 (Assembler) -->
           <div id="ctrl-assembler" class="ctrl-bar" hidden>
-            <span id="assembler-status">7 mallas .stl + 5 componentes del catálogo acoplados</span>
-            <button id="btn-go-simulate" type="button">⚡ Compilar MuJoCo XML y Probar en Arena (Pestaña 3) →</button>
+            <span id="assembler-status">7 .stl meshes + 5 catalog components attached</span>
+            <button id="btn-go-simulate" type="button">⚡ Compile MuJoCo XML and Test in Arena (Tab 3) →</button>
           </div>
 
-          <!-- Control para Pestaña 3 (Simulador en Arena: Autónomo vs Manual) -->
+          <!-- Control for Tab 3 (Arena Simulator: Autonomous vs Manual) -->
           <div id="ctrl-arena" class="ctrl-bar" hidden>
             <div class="row-wrap">
-              <button id="arena-mode-auto" class="small-btn on" type="button">🤖 Modo Autónomo (Ciclo / Policy)</button>
-              <button id="arena-mode-manual" class="small-btn" type="button">🕹️ Control Manual por Motor</button>
-              <button id="push" class="small-btn" type="button">💥 Empujar</button>
-              <button id="reset" class="small-btn" type="button">↺ Reiniciar</button>
+              <button id="arena-mode-auto" class="small-btn on" type="button">🤖 Autonomous Mode (Cycle / Policy)</button>
+              <button id="arena-mode-manual" class="small-btn" type="button">🕹️ Manual Control per Motor</button>
+              <button id="push" class="small-btn" type="button">💥 Push</button>
+              <button id="reset" class="small-btn" type="button">↺ Reset</button>
             </div>
             <div id="manual-sliders" class="manual-grid" hidden>
               <div>
-                <label id="lbl-m0">Motor 1 (Izq / Cinta): <span id="val-m0">0</span></label>
+                <label id="lbl-m0">Motor 1 (Left / Belt): <span id="val-m0">0</span></label>
                 <input id="sld-m0" type="range" min="-100" max="100" value="0" />
               </div>
               <div>
-                <label id="lbl-m1">Motor 2 (Der / Pistón): <span id="val-m1">0</span></label>
+                <label id="lbl-m1">Motor 2 (Right / Piston): <span id="val-m1">0</span></label>
                 <input id="sld-m1" type="range" min="-100" max="100" value="0" />
               </div>
               <div id="box-m2">
-                <label id="lbl-m2">Motor 3 (Cuello SG90 / Selladora): <span id="val-m2">0</span></label>
+                <label id="lbl-m2">Motor 3 (SG90 Neck / Sealer): <span id="val-m2">0</span></label>
                 <input id="sld-m2" type="range" min="-100" max="100" value="0" />
               </div>
             </div>
@@ -154,61 +154,61 @@
 
         <div id="loading">
           <div class="track"><div id="progress-bar"></div></div>
-          <p id="progress-text">Cargando MuJoCo y modelos 3D…</p>
+          <p id="progress-text">Loading MuJoCo and 3D models…</p>
         </div>
       </section>
 
-      <!-- PANEL DERECHO: Ficha técnica / Mapeo de pines + Código .ino / Telemetría -->
+      <!-- RIGHT PANEL: Spec sheet / Pin mapping + .ino code / Telemetry -->
       <aside id="right-panel" class="side-panel">
-        <!-- Vista Derecha 1: Ficha Técnica del Componente + CRUD -->
+        <!-- Right View 1: Component spec sheet + CRUD -->
         <div id="right-catalog" class="panel-view">
           <div class="panel-header">
-            <h2 id="spec-title">Ficha del Componente</h2>
+            <h2 id="spec-title">Component Spec Sheet</h2>
             <span id="spec-badge" class="badge">servo</span>
           </div>
           <div id="spec-details" class="spec-box"></div>
 
           <form id="add-comp-form" class="crud-box">
-            <h3>+ Añadir Componente al Catálogo (CRUD)</h3>
+            <h3>+ Add Component to Catalog (CRUD)</h3>
             <div class="row-2">
-              <input id="comp-id" placeholder="id (ej. servo_mg996r)" required />
+              <input id="comp-id" placeholder="id (e.g. servo_mg996r)" required />
               <select id="comp-cat">
-                <option value="servo">Servo rotacional</option>
-                <option value="dc_motor">Motor DC</option>
-                <option value="distance_sensor">Sensor ultrasónico/ToF</option>
-                <option value="linear_actuator">Cilindro lineal</option>
+                <option value="servo">Rotary servo</option>
+                <option value="dc_motor">DC motor</option>
+                <option value="distance_sensor">Ultrasonic/ToF sensor</option>
+                <option value="linear_actuator">Linear cylinder</option>
               </select>
             </div>
-            <input id="comp-name" placeholder="Nombre (ej. MG996R High-Torque Servo)" required />
+            <input id="comp-name" placeholder="Name (e.g. MG996R High-Torque Servo)" required />
             <div class="row-2">
-              <input id="comp-kp" type="number" step="0.1" value="6.5" placeholder="Ganancia kp/kv" />
-              <input id="comp-force" type="number" step="0.1" value="1.8" placeholder="Torque máx (N·m)" />
+              <input id="comp-kp" type="number" step="0.1" value="6.5" placeholder="Gain kp/kv" />
+              <input id="comp-force" type="number" step="0.1" value="1.8" placeholder="Max torque (N·m)" />
             </div>
-            <button type="submit">Guardar y Ver en 3D</button>
+            <button type="submit">Save and View in 3D</button>
           </form>
         </div>
 
-        <!-- Vista Derecha 2: Conexión con el Código Arduino (.ino) y Reglas de Pines -->
+        <!-- Right View 2: Link to the Arduino code (.ino) and pin rules -->
         <div id="right-assembler" class="panel-view" hidden>
           <div class="panel-header">
-            <h2>Paso 2 · Código (.ino) y Pines</h2>
-            <span class="sync-pill">Parser Determinista</span>
+            <h2>Step 2 · Code (.ino) and Pins</h2>
+            <span class="sync-pill">Deterministic Parser</span>
           </div>
           <p class="panel-help">
-            Al subir <code>LAB4_Robot_Explorador_Autonomo.ino</code>, Tridi extrae los pines, valida los timers del Arduino UNO y detecta qué bloquea el robot:
+            When <code>LAB4_Autonomous_Explorer_Robot.ino</code> is uploaded, Tridi extracts the pins, validates the Arduino UNO timers and detects what blocks the robot:
           </p>
           <div id="ino-analysis-box" class="spec-box"></div>
           <div class="spec-box">
-            <h3>XML MuJoCo Generado por <code>assembler.js</code></h3>
+            <h3>MuJoCo XML Generated by <code>assembler.js</code></h3>
             <pre id="generated-xml-preview"></pre>
           </div>
         </div>
 
-        <!-- Vista Derecha 3: Telemetría en Vivo de la Simulación -->
+        <!-- Right View 3: Live simulation telemetry -->
         <div id="right-arena" class="panel-view" hidden>
           <div class="panel-header">
-            <h2>Telemetría en Vivo (50 Hz)</h2>
-            <span id="telemetry-hz" class="sync-pill">500 Hz física</span>
+            <h2>Live Telemetry (50 Hz)</h2>
+            <span id="telemetry-hz" class="sync-pill">500 Hz physics</span>
           </div>
           <div id="arena-telemetry" class="spec-box"></div>
           <div id="arena-explanation" class="spec-box"></div>
@@ -217,7 +217,7 @@
     </main>
 
     <footer>
-      <span id="stats">Iniciando motor MuJoCo WASM…</span>
+      <span id="stats">Starting MuJoCo WASM engine…</span>
       <span id="camera-stats"></span>
     </footer>
     <script type="module" src="/src/main.js"></script>

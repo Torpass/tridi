@@ -1,5 +1,5 @@
 // Places the robot shares the floor with: a kitchen, a warehouse, a sidewalk (physics/scenes/*.json),
-// or one data/ detects in a video (docs/contrato.md, "Escenas"). A place is a list of objects; this
+// or one data/ detects in a video (docs/contract.md, "Escenas"). A place is a list of objects; this
 // turns it into MuJoCo geometry on top of the current scene, so the robot really bumps into a
 // counter and can knock over a box. No browser APIs, so scripts/check-scenes.mjs runs it in Node.
 //

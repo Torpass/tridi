@@ -1,63 +1,63 @@
-# Plan Vertical Futuro — Tridi Electronics (Archivado hasta construir el motor eléctrico)
+# Future Vertical Plan — Tridi Electronics (Archived until the electrical engine is built)
 
-> **Estado (26 de noviembre de 2026):** Retirado temporalmente de la navegación pública (`trytridi.com` muestra solo las 3 verticales con casos reales documentados: **Humanoides**, **Rovers** e **Industrial**). Este documento guarda todo el contexto de producto, la referencia enviada por **Pastor** y los estándares visuales acordados con **Juan** para retomar la vertical sin repetir explicaciones.
+> **Status (November 26, 2026):** Temporarily removed from public navigation (`trytridi.com` shows only the 3 verticals with documented real cases: **Humanoids**, **Rovers** and **Industrial**). This document keeps all the product context, the reference sent by **Pastor** and the visual standards agreed with **Juan**, so we can pick the vertical back up without repeating explanations.
 
 ---
 
-## 1. Visión y Referencia de Pastor (`Orbe`)
+## 1. Vision and Pastor's Reference (`Orbe`)
 
-Pastor compartió la referencia de **Orbe** (Alejandro Wurts) como norte de lo que debe hacer **Tridi Electronics**:
+Pastor shared the **Orbe** reference (Alejandro Wurts) as the north star for what **Tridi Electronics** should do:
 
-- **Links de referencia:**
+- **Reference links:**
   - Web: `https://orbefab.com/orbe`
-  - Repo open-source: `https://github.com/orbefab/orbe`
-  - Post LinkedIn: `https://www.linkedin.com/feed/update/urn:li:activity:7530655129960804352/`
-  - Captura guardada en el repo: [`referencias/ref-orbe-electronics.jpg`](referencias/ref-orbe-electronics.jpg)
-- **Propuesta central (cita de referencia):**
-  > *"Simulador open source para circuitos digitales y electrónica, diseñado para que tu IA favorita lo use desde la terminal. Arma el circuito, lo prueba y te dice si algo va a fallar antes de que lo construyas. Calcula voltajes y corrientes de verdad, y te avisa cosas como 'ojo, este LED se va a quemar'. Cada parte viene con su modelo 3D y sus límites. Soporta Arduino Nano y Uno, ESP32 viene pronto. Tu agente lo prueba primero, y tú lo construyes ya que sabes que funciona."*
-- **Cómo encaja en Tridi:**
-  - Extiende el principio determinista de Tridi (*"la IA razona la topología; el código determinista valida la física y el control"*) a la capa eléctrica antes de compilar gemelos MuJoCo y firmware C99/PLC.
-  - Conecta directamente con **Rovers** (`Luigi Lab 3/4`) e **Industrial** (`PLC S7-1200`), cerrando el ciclo: **Circuito eléctrico válido → Física 3D MuJoCo → Firmware determinista**.
+  - Open-source repo: `https://github.com/orbefab/orbe`
+  - LinkedIn post: `https://www.linkedin.com/feed/update/urn:li:activity:7530655129960804352/`
+  - Screenshot saved in the repo: [`referencias/ref-orbe-electronics.jpg`](referencias/ref-orbe-electronics.jpg)
+- **Core proposal (reference quote, translated from Spanish):**
+  > *"Open source simulator for digital circuits and electronics, designed for your favorite AI to use from the terminal. It builds the circuit, tests it and tells you if something is going to fail before you build it. It calculates real voltages and currents, and warns you about things like 'careful, this LED is going to burn out'. Every part comes with its 3D model and its limits. It supports Arduino Nano and Uno, ESP32 is coming soon. Your agent tests it first, and you build it once you know it works."*
+- **How it fits in Tridi:**
+  - It extends Tridi's deterministic principle (*"AI reasons about the topology; deterministic code validates the physics and the control"*) to the electrical layer before compiling MuJoCo twins and C99/PLC firmware.
+  - It connects directly with **Rovers** (`Luigi Lab 3/4`) and **Industrial** (`PLC S7-1200`), closing the loop: **Valid electrical circuit → 3D MuJoCo physics → Deterministic firmware**.
 
 ---
 
-## 2. Base Determinista que YA Existe Hoy en el Repo
+## 2. Deterministic Base that ALREADY Exists Today in the Repo
 
-Antes de construir el solver de circuitos/voltaje, ya contamos con:
+Before building the circuit/voltage solver, we already have:
 
-- **`physics/components/catalog.json`** (catálogo P-1 con 14 escenas 3D MuJoCo):
-  - **MCUs:** `Arduino UNO R3 (ATmega328P)` (`5.0 V`, `2048 B` SRAM, conflicto `Timer1` en `D9/D10` con `<Servo.h>`, `INT0/INT1` vs `PCINT`), `ESP32 DevKit V1` (`3.3 V`, `LEDC PWM`, `I2C 21/22`), `PLC S7-1200` (`24.0 V DC`).
-  - **Drivers:** `L298N` (`1.4 V` caída, `2.0 A` máx) vs `TB6612FNG` (`0.2 V` caída, `1.2 A` máx).
-  - **Actuadores y sensores:** `TT Gearmotor` (`deadzone_pwm: 115`), `SG90 Servo`, `NEMA 17`, `HC-SR04` (`pulseIn` `47.1 ms` vs `ISR`), `APDS-9960` (`0x39` / clones `0x9E`), `CNY70`.
-- **Validación activa hoy:** `validateHardwarePinout` y parser `.ino` en `physics/src/assembler.js`.
-
----
-
-## 3. Qué Construir Antes de Volver a Publicar `/electronics`
-
-No volver a publicar la vertical en el navbar hasta tener al menos 1 caso real documentado y el solver eléctrico real:
-
-1. **Solver eléctrico real (CLI / agente + navegador):**
-   - Grafo de netlist determinista (nodos, fuentes, resistencias, LEDs, botones, pines MCU) con cálculo real de voltajes y corrientes por rama (nodal / SPICE ligero).
-   - Verificación automática de límites por componente (corriente máxima de LED `20 mA`, caída en puente H, niveles lógicos `3.3 V / 5 V / 24 V`, presupuesto de brownout y derating térmico).
-   - Interfaz pensada para agentes desde terminal (CLI/JSON estructurado con diagnósticos claros tipo `"LED_RED: 68 mA > 20 mA max"`).
-2. **Caso físico documentado (equivalente a `caso-luigi-sim2real.md`):**
-   - Al menos 1 circuito real armado en Arduino UNO / Nano o ESP32 validado primero en el simulador y luego en protoboard física.
+- **`physics/components/catalog.json`** (P-1 catalog with 14 3D MuJoCo scenes):
+  - **MCUs:** `Arduino UNO R3 (ATmega328P)` (`5.0 V`, `2048 B` SRAM, `Timer1` conflict on `D9/D10` with `<Servo.h>`, `INT0/INT1` vs `PCINT`), `ESP32 DevKit V1` (`3.3 V`, `LEDC PWM`, `I2C 21/22`), `PLC S7-1200` (`24.0 V DC`).
+  - **Drivers:** `L298N` (`1.4 V` drop, `2.0 A` max) vs `TB6612FNG` (`0.2 V` drop, `1.2 A` max).
+  - **Actuators and sensors:** `TT Gearmotor` (`deadzone_pwm: 115`), `SG90 Servo`, `NEMA 17`, `HC-SR04` (`pulseIn` `47.1 ms` vs `ISR`), `APDS-9960` (`0x39` / clones `0x9E`), `CNY70`.
+- **Active validation today:** `validateHardwarePinout` and the `.ino` parser in `physics/src/assembler.js`.
 
 ---
 
-## 4. Estándar Visual y Checklist para la Futura Landing `/electronics` (Feedback Exacto de Juan)
+## 3. What to Build Before Publishing `/electronics` Again
 
-Cuando se reactive `/electronics`, aplicar obligatoriamente estas decisiones validadas por Juan (en `web/src/landing/electronics/`):
+Do not publish the vertical in the navbar again until we have at least 1 documented real case and the real electrical solver:
 
-- **Escena 3D clara y legible estilo Orbe:**
-  - Iluminación de estudio clara de 3 puntos sobre rejilla grafito (`#13171e`), **nunca** una escena oscura donde la placa se pierda en sombras.
-  - **Arduino UNO R3** azul reconocible (USB-B, jack DC, DIP-28 ATmega328P, headers, silkscreen) + **protoboard blanca de 400 puntos** + **cables puente curvos 3D** con conectores DuPont + **LEDs domo** en secuencia viva + **resistencias axiales** + **botón táctil `@btn1`** presionable con etiqueta proyectada.
-- **Hero realmente interactivo (cero botones pasivos de scroll):**
-  - Botón primario `.btn.btn-signal.hero-push` (`Pulsar @btn1 [ESPACIO]`) que acciona físicamente el botón en 3D.
-  - Botón secundario `.btn.btn-ghost` (`Simular fallo LED` / `Restaurar 220 Ω`) que dispara en vivo la alerta de sobrecarga (`68 mA > 20 mA máx`) + terminal compacto (`car: RED | walk: GO`).
-- **Paridad 1:1 con `/` (`landing.css` + `style.css` — cero componentes duplicados):**
-  - Usar `<div class="landing el-landing">` para heredar exactamente `.film`, `.film-hud`, `.sim-readout` (mismo componente con `ⓘ` y reloj `t`), `.btn` / `.btn-signal` / `.btn-ghost` (misma tipografía de botones) y `.panel`.
-  - Tarjetas de capítulos ancladas arriba en `--card-top` (mismo locket que Capture/Gym/Policy en `/`), nunca centradas verticalmente.
-  - Último ítem de listas técnicas sin divisor inferior (`border-bottom: 0`).
-  - Reconectar en `web/src/navigation.js` (`VERTICALS` + `VERTICAL_COPY`), `web/src/strings-navigation.js`, `web/src/router.js` (`ROUTES` + `LANDING_ROUTES`) y `web/scripts/check-i18n.mjs`.
+1. **Real electrical solver (CLI / agent + browser):**
+   - Deterministic netlist graph (nodes, sources, resistors, LEDs, buttons, MCU pins) with real calculation of voltages and currents per branch (nodal / lightweight SPICE).
+   - Automatic check of limits per component (LED max current `20 mA`, H-bridge drop, logic levels `3.3 V / 5 V / 24 V`, brownout budget and thermal derating).
+   - Interface designed for agents from the terminal (structured CLI/JSON with clear diagnostics like `"LED_RED: 68 mA > 20 mA max"`).
+2. **Documented physical case (equivalent to `luigi-sim2real-case.md`):**
+   - At least 1 real circuit built on Arduino UNO / Nano or ESP32, validated first in the simulator and then on a physical breadboard.
+
+---
+
+## 4. Visual Standard and Checklist for the Future `/electronics` Landing (Juan's Exact Feedback)
+
+When `/electronics` is reactivated, these decisions validated by Juan are mandatory (in `web/src/landing/electronics/`):
+
+- **Clear, readable 3D scene in the Orbe style:**
+  - Bright 3-point studio lighting over a graphite grid (`#13171e`), **never** a dark scene where the board gets lost in shadows.
+  - Recognizable blue **Arduino UNO R3** (USB-B, DC jack, DIP-28 ATmega328P, headers, silkscreen) + **white 400-point breadboard** + **curved 3D jumper wires** with DuPont connectors + **dome LEDs** in a live sequence + **axial resistors** + pressable **tactile button `@btn1`** with a projected label.
+- **Truly interactive hero (zero passive scroll buttons):**
+  - Primary button `.btn.btn-signal.hero-push` (`Pulsar @btn1 [ESPACIO]`) that physically presses the button in 3D.
+  - Secondary button `.btn.btn-ghost` (`Simular fallo LED` / `Restaurar 220 Ω`, the Spanish UI labels for "Simulate LED failure" / "Restore 220 Ω") that triggers the overload alert live (`68 mA > 20 mA max`) + compact terminal (`car: RED | walk: GO`).
+- **1:1 parity with `/` (`landing.css` + `style.css` — zero duplicated components):**
+  - Use `<div class="landing el-landing">` to inherit exactly `.film`, `.film-hud`, `.sim-readout` (same component with `ⓘ` and the `t` clock), `.btn` / `.btn-signal` / `.btn-ghost` (same button typography) and `.panel`.
+  - Chapter cards anchored at the top at `--card-top` (same locket as Capture/Gym/Policy on `/`), never vertically centered.
+  - Last item of technical lists without a bottom divider (`border-bottom: 0`).
+  - Reconnect in `web/src/navigation.js` (`VERTICALS` + `VERTICAL_COPY`), `web/src/strings-navigation.js`, `web/src/router.js` (`ROUTES` + `LANDING_ROUTES`) and `web/scripts/check-i18n.mjs`.

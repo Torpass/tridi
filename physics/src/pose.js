@@ -16,7 +16,7 @@ const FILTER = { minCutoff: 0.8, beta: 6 };
 /**
  * @param options.smooth  One Euro on every point (default). The live camera passes false: data/live
  *   already filters the points before onPose, and filtering them twice added a camera frame of lag
- *   to every move, the arms' most (docs/investigacion/2026-10-24-manos-y-dedos-en-vivo.md).
+ *   to every move, the arms' most (docs/research/2026-10-24-manos-y-dedos-en-vivo.md).
  */
 export function createPoseTracker({ smooth = true } = {}) {
   const points = Array.from({ length: 33 }, () => new THREE.Vector3());

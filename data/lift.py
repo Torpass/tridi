@@ -265,7 +265,7 @@ def assemble(world: np.ndarray, cam: np.ndarray, joints2d: np.ndarray, boxes: np
     rejected["flipped"] = int(flipped.sum())
 
     if valid.sum() < 2:
-        raise RuntimeError(f"la pose 3D del sujeto salió en {int(valid.sum())} cuadros y hacen falta al menos 2: que se vea el cuerpo entero")
+        raise RuntimeError(f"the subject's 3D pose came out in {int(valid.sum())} frames and at least 2 are needed: keep the whole body in view")
 
     # Trim to the first and last good frame: the clip starts when the subject is really there.
     lo, hi = np.flatnonzero(valid)[[0, -1]]

@@ -199,25 +199,25 @@ def analyze(clip: str) -> dict:
     names = [model.actuator(i).name.removesuffix("_joint") for i in range(model.nu)]
     legs = [i for i, n in enumerate(names) if any(p in n for p in ("hip", "knee", "ankle"))]
     # A clip id or a RobotMotion path: only a walk forbids both feet in the air.
-    walking = "caminar" in clip or "walk" in clip
+    walking = "caminar" in clip or "walk" in clip  # "caminar" (walk) is in the Spanish clip ids
     bad = [(names[i], k["range_share"][i], k["range_excess"][i]) for i in range(model.nu) if k["range_share"][i] > 0]
     worst = np.argsort(-h["rms"])[:5]
     problems = []
     if k["sunk_share"] > SUNK_SHARE:
-        problems.append("pies hundidos en muchos cuadros: la altura de la pelvis no deja un pie justo sobre el piso")
+        problems.append("feet sunk in many frames: the pelvis height does not leave a foot right on the floor")
     if walking and k["float_share"] > FLOAT_SHARE:
-        problems.append("caminando no hay fase de vuelo, pero la referencia tiene a los dos pies en el aire")
+        problems.append("walking has no flight phase, but the reference has both feet in the air")
     if k["feet_target_median"] > FEET_TARGET_M:
-        problems.append("la recompensa de los pies apunta a otro lugar que la pose de referencia")
+        problems.append("the feet reward aims at a different place than the reference pose")
     if any(share > RANGE_SHARE for _, share, _ in bad):
-        problems.append("la referencia pide ángulos fuera del rango de los motores")
+        problems.append("the reference asks for angles outside the motors' range")
     if led["rms"][legs].mean() > TRACK_RAD:
-        problems.append("los motores de las piernas quedan lejos de la referencia aunque no tengan que equilibrarse")
+        problems.append("the leg motors stay far from the reference even though they do not have to balance")
     if np.median(h["delay_s"][legs]) > DELAY_S or h["delay_s"][worst].max() > DELAY_S:
-        problems.append(f"los motores van hasta {1000 * h['delay_s'][worst].max():.0f} ms detrás de la referencia y "
-                        f"la red solo ve {1000 * LOOKAHEAD_S:.0f} ms adelante: no puede anticiparse")
+        problems.append(f"the motors run up to {1000 * h['delay_s'][worst].max():.0f} ms behind the reference and "
+                        f"the network only sees {1000 * LOOKAHEAD_S:.0f} ms ahead: it cannot anticipate")
     if led["contact_agree"] < CONTACT_AGREE:
-        problems.append("los pies no tocan el piso cuando la referencia dice que deberían (o al revés)")
+        problems.append("the feet do not touch the floor when the reference says they should (or the other way around)")
     return {"env": env, "k": k, "h": h, "still": still, "led": led, "names": names, "legs": legs, "bad": bad, "worst": worst,
             "problems": problems}
 
@@ -227,36 +227,36 @@ def report(clip: str) -> None:
     env, k, h, still, names, legs, bad, worst = (a[x] for x in ("env", "k", "h", "still", "names", "legs", "bad", "worst"))
     model = env.model
 
-    print(f"\n=== {clip} ({env.motion.duration:.1f} s, {len(k['times'])} decisiones de 20 ms)")
-    print("1. Pies y piso (referencia sobre el modelo de entrenamiento)")
-    print(f"   pie más bajo sobre el piso: mediana {100 * k['lowest_median']:+.1f} cm "
-          f"(p5 {100 * k['lowest_p5']:+.1f}, p95 {100 * k['lowest_p95']:+.1f}); negativo = hundido")
-    print(f"   cuadros con un pie hundido más de {100 * SUNK_M:.0f} cm: {100 * k['sunk_share']:.0f} %")
-    print(f"   cuadros con los dos pies a más de {100 * FLOAT_M:.0f} cm (en el aire): {100 * k['float_share']:.0f} %")
-    print(f"   pie apoyado: se desliza a {k['slip_speed']:.2f} m/s en ventanas de {SLIP_WINDOW_S} s; "
-          f"la pelvis avanza a {k['net_speed']:.2f} m/s")
-    print(f"   altura que _touch_ground corrige al arrancar: {100 * h['offset']:+.1f} cm")
-    print("2. Objetivos de los pies en la recompensa contra los pies de la pose de referencia")
-    print(f"   distancia: mediana {100 * k['feet_target_median']:.1f} cm, máxima {100 * k['feet_target_max']:.1f} cm")
-    print(f"3. Rangos de los motores (pasarse más de {RANGE_TOL_RAD} rad)")
+    print(f"\n=== {clip} ({env.motion.duration:.1f} s, {len(k['times'])} decisions of 20 ms)")
+    print("1. Feet and floor (reference on the training model)")
+    print(f"   lowest foot above the floor: median {100 * k['lowest_median']:+.1f} cm "
+          f"(p5 {100 * k['lowest_p5']:+.1f}, p95 {100 * k['lowest_p95']:+.1f}); negative = sunk")
+    print(f"   frames with a foot sunk more than {100 * SUNK_M:.0f} cm: {100 * k['sunk_share']:.0f} %")
+    print(f"   frames with both feet more than {100 * FLOAT_M:.0f} cm up (in the air): {100 * k['float_share']:.0f} %")
+    print(f"   planted foot: slides at {k['slip_speed']:.2f} m/s over {SLIP_WINDOW_S} s windows; "
+          f"the pelvis moves forward at {k['net_speed']:.2f} m/s")
+    print(f"   height _touch_ground corrects at the start: {100 * h['offset']:+.1f} cm")
+    print("2. Feet targets in the reward against the feet of the reference pose")
+    print(f"   distance: median {100 * k['feet_target_median']:.1f} cm, max {100 * k['feet_target_max']:.1f} cm")
+    print(f"3. Motor ranges (going past by more than {RANGE_TOL_RAD} rad)")
     for n, share, ex in sorted(bad, key=lambda b: -b[1]):
-        print(f"   {n:24s} fuera de rango en {100 * share:4.1f} % de los cuadros, hasta {ex:.2f} rad")
+        print(f"   {n:24s} out of range in {100 * share:4.1f} % of the frames, up to {ex:.2f} rad")
     if not bad:
-        print("   ningún ángulo fuera de rango")
-    print("4. Pelvis sostenida: los motores siguen la referencia")
-    print(f"   error medio de las piernas: {h['rms'][legs].mean():.3f} rad en movimiento, "
-          f"{still['rms'][legs].mean():.3f} rad con la pose quieta (lo que la gravedad dobla); "
-          f"todo el cuerpo: {h['rms'].mean():.3f} rad")
-    print("   peores en movimiento: " + ", ".join(f"{names[i]} {h['rms'][i]:.3f}" for i in worst))
-    print("   retraso de los motores: " + ", ".join(f"{names[i]} {1000 * h['delay_s'][i]:.0f} ms" for i in worst)
-          + f" (la observación muestra la referencia {1000 * LOOKAHEAD_S:.0f} ms adelante)")
-    print(f"   pies en el piso cuando la referencia lo dice: {100 * h['contact_agree']:.0f} %")
+        print("   no angle out of range")
+    print("4. Pelvis held: the motors follow the reference")
+    print(f"   mean leg error: {h['rms'][legs].mean():.3f} rad in motion, "
+          f"{still['rms'][legs].mean():.3f} rad with the pose still (what gravity bends); "
+          f"whole body: {h['rms'].mean():.3f} rad")
+    print("   worst in motion: " + ", ".join(f"{names[i]} {h['rms'][i]:.3f}" for i in worst))
+    print("   motor delay: " + ", ".join(f"{names[i]} {1000 * h['delay_s'][i]:.0f} ms" for i in worst)
+          + f" (the observation shows the reference {1000 * LOOKAHEAD_S:.0f} ms ahead)")
+    print(f"   feet on the floor when the reference says so: {100 * h['contact_agree']:.0f} %")
     led = a["led"]
-    print(f"   apuntando adelante lo que atrasa cada motor (lo que una política aprende): error de las piernas "
-          f"{led['rms'][legs].mean():.3f} rad, pies en el piso cuando corresponde {100 * led['contact_agree']:.0f} %")
+    print(f"   aiming ahead by what each motor lags (what a policy learns): leg error "
+          f"{led['rms'][legs].mean():.3f} rad, feet on the floor when they should be {100 * led['contact_agree']:.0f} %")
 
     problems = a["problems"]
-    print("Veredicto: " + ("la referencia parece viable." if not problems else ""))
+    print("Verdict: " + ("the reference looks feasible." if not problems else ""))
     for p in problems:
         print(f"   - {p}")
 

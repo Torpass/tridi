@@ -12,7 +12,7 @@ import {
   registerComponent,
   validateHardwarePinout,
 } from './index.js';
-import lab4SketchText from '../models/luigi_lab4/firmware/LAB4_Robot_Explorador_Autonomo.ino?raw';
+import lab4SketchText from '../models/luigi_lab4/firmware/LAB4_Autonomous_Explorer_Robot.ino?raw';
 import lab4OnnxUrl from '../../training/policies/luigi-lab4.onnx?url';
 import lab4JsonUrl from '../../training/policies/luigi-lab4.json?url';
 import lab3OnnxUrl from '../../training/policies/luigi-lab3.onnx?url';
@@ -26,7 +26,7 @@ const $ = (id) => document.getElementById(id);
 
 function showProgress({ done, total, bytes }) {
   $('progress-bar').style.width = `${(100 * done) / total}%`;
-  $('progress-text').textContent = `Cargando MuJoCo y modelos 3D: ${done}/${total} (${(bytes / 1e6).toFixed(1)} MB)`;
+  $('progress-text').textContent = `Loading MuJoCo and 3D models: ${done}/${total} (${(bytes / 1e6).toFixed(1)} MB)`;
 }
 
 // Metadata mapping each of the 7 STL meshes in Luigi Lab 4 to its catalog component & exploded-view offset
@@ -34,9 +34,9 @@ const LAB4_STL_PARTS = [
   {
     id: 'chasis',
     file: '1_chasis_robot.stl',
-    title: '1. Chasis Base (180×108 mm, PLA)',
+    title: '1. Base Chassis (180×108 mm, PLA)',
     coupledComponent: 'arduino_uno',
-    coupledLabel: 'Arduino UNO R3 + Puente H L298N',
+    coupledLabel: 'Arduino UNO R3 + L298N H-Bridge',
     pins: 'ENA=D5, IN1=D7, IN2=D8, ENB=D6, IN3=D11, IN4=D12',
     geoms: ['chasis_visual', 'arduino_pcb', 'arduino_usb', 'l298n_pcb', 'l298n_heatsink'],
     explodeOffset: [0, 0, 0],
@@ -44,9 +44,9 @@ const LAB4_STL_PARTS = [
   {
     id: 'cabeza_servo',
     file: '7_cabeza_sensor_servo.stl',
-    title: '7. Torreta Cuello Móvil (Nueva en Lab 4)',
+    title: '7. Moving Neck Turret (New in Lab 4)',
     coupledComponent: 'sg90_servo',
-    coupledLabel: 'Micro-Servo SG90 (180°) + Sensor HC-SR04',
+    coupledLabel: 'SG90 Micro Servo (180°) + HC-SR04 Sensor',
     pins: 'SERVO=D9 (Timer1) · TRIG=D2 · ECHO=D3 (INT1)',
     geoms: ['cabeza_servo_visual', 'servo_horn_white', 'sg90_body', 'hcsr04_pcb', 'hcsr04_eye_l', 'hcsr04_eye_r'],
     explodeOffset: [0.09, 0, 0.08],
@@ -54,50 +54,50 @@ const LAB4_STL_PARTS = [
   {
     id: 'rines',
     file: '5_rin_x2.stl',
-    title: '5. Rines de Tracción Diferencial (×2)',
+    title: '5. Differential Drive Rims (×2)',
     coupledComponent: 'tt_gearmotor_200rpm',
-    coupledLabel: '2× Motor DC TT 200 RPM (1:48)',
-    pins: 'Canal Izq (D5/D7/D8) · Canal Der (D6/D11/D12)',
+    coupledLabel: '2× TT DC Motor 200 RPM (1:48)',
+    pins: 'Left Channel (D5/D7/D8) · Right Channel (D6/D11/D12)',
     geoms: ['rin_izq_visual', 'rin_der_visual', 'motor_tt_izq', 'motor_tt_der'],
     explodeOffset: [0, 0.07, 0],
   },
   {
     id: 'llantas',
     file: '6_llanta_x2_TPU.stl',
-    title: '6. Llantas Impresas en TPU (×2, Ø65 mm)',
+    title: '6. TPU-Printed Tires (×2, Ø65 mm)',
     coupledComponent: 'wheel_tt_65mm_tpu',
-    coupledLabel: 'Neumático TPU (μ = 1.1, Deadzone PWM ≥ 115)',
-    pins: 'Contacto físico con el piso (condim=3)',
+    coupledLabel: 'TPU Tire (μ = 1.1, Deadzone PWM ≥ 115)',
+    pins: 'Physical contact with the floor (condim=3)',
     geoms: ['llanta_izq_visual', 'llanta_der_visual'],
     explodeOffset: [0, 0.14, 0],
   },
   {
     id: 'soportes',
     file: '2_soporte_motor_x2.stl',
-    title: '2. Soportes Laterales de Motor TT (×2)',
+    title: '2. Side TT Motor Brackets (×2)',
     coupledComponent: 'tt_gearmotor_200rpm',
-    coupledLabel: 'Fijación M3 al chasis para cajas reductoras',
-    pins: 'Estructura mecánica bajo placa',
+    coupledLabel: 'M3 mounting to the chassis for the gearboxes',
+    pins: 'Mechanical structure under the board',
     geoms: ['soporte_izq_visual', 'soporte_der_visual'],
     explodeOffset: [0, 0.04, -0.05],
   },
   {
     id: 'patin',
     file: '3_patin_delantero.stl',
-    title: '3. Patín Delantero Deslizante',
+    title: '3. Sliding Front Skid',
     coupledComponent: 'caster_front_patin',
-    coupledLabel: 'Tercer punto de apoyo (baja fricción μ = 0.02)',
-    pins: 'Apoyo pasivo en X = 138 mm',
+    coupledLabel: 'Third support point (low friction μ = 0.02)',
+    pins: 'Passive support at X = 138 mm',
     geoms: ['patin_visual'],
     explodeOffset: [0.05, 0, -0.07],
   },
   {
     id: 'bandeja',
     file: '4_bandeja_protoboard.stl',
-    title: '4. Bandeja Superior Elevada',
+    title: '4. Raised Top Tray',
     coupledComponent: 'l298n',
-    coupledLabel: 'Soporte sobre el L298N para Protoboard 400 pts',
-    pins: 'Distribución 5V / 7.4V (2× 18650)',
+    coupledLabel: 'Mount above the L298N for a 400-point breadboard',
+    pins: '5V / 7.4V distribution (2× 18650)',
     geoms: ['bandeja_visual', 'protoboard_body'],
     explodeOffset: [-0.04, 0, 0.09],
   },
@@ -110,13 +110,13 @@ async function start() {
       onProgress: showProgress,
       onStats: ({ realtime }) => {
         const { model } = view.sim;
-        $('stats').textContent = `Modelo activo: ${view.sim.sceneFile} · nq=${model.nq} · nu=${model.nu} actuadores · ${Math.round(
+        $('stats').textContent = `Active model: ${view.sim.sceneFile} · nq=${model.nq} · nu=${model.nu} actuators · ${Math.round(
           1 / model.opt.timestep,
-        )} Hz física · tiempo real x${realtime.toFixed(1)}`;
+        )} Hz physics · real time x${realtime.toFixed(1)}`;
       },
     });
   } catch (error) {
-    $('progress-text').textContent = `No se pudo cargar: ${error.message}`;
+    $('progress-text').textContent = `Could not load: ${error.message}`;
     $('loading').classList.add('error');
     throw error;
   }
@@ -166,8 +166,8 @@ async function start() {
             <span class="badge">${c.category}</span>
           </div>
           <div class="item-sub">
-            <code>${c.id}</code> · masa: ${c.mujoco?.mass_kg ?? '—'} kg
-            ${pinCount ? ` · <strong>${pinCount} pines</strong>` : ''}
+            <code>${c.id}</code> · mass: ${c.mujoco?.mass_kg ?? '—'} kg
+            ${pinCount ? ` · <strong>${pinCount} pins</strong>` : ''}
           </div>
         </div>`;
       })
@@ -194,8 +194,8 @@ async function start() {
     view.viewer.controls.target.set(0, 0.06, 0);
     view.viewer.controls.update();
 
-    $('stage-title').textContent = `Vista 3D de Componente: ${comp.name}`;
-    $('stage-subtitle').textContent = `Modelo MuJoCo aislado (${previewFile}) · Arrastra para rotar 360°`;
+    $('stage-title').textContent = `Component 3D View: ${comp.name}`;
+    $('stage-subtitle').textContent = `Isolated MuJoCo model (${previewFile}) · Drag to rotate 360°`;
 
     // Start interactive 3D motion / sensor cone preview for this component
     loopTimer = setInterval(() => {
@@ -241,32 +241,32 @@ async function start() {
     const pinsList = mcu.upstream_pins
       ? mcu.upstream_pins.map((p) => `<span class="pin-chip" title="${p.description}">${p.name}</span>`).join(' ')
       : (mcu.required_pins || comp.pwm_pins || []).map((p) => `<span class="pin-chip">${p}</span>`).join(' ') ||
-        '<span class="muted">Componente estructural pasivo</span>';
+        '<span class="muted">Passive structural component</span>';
 
     $('spec-details').innerHTML = `
       <div class="spec-group">
-        <div class="spec-label">Fuente Pública Sincronizada</div>
+        <div class="spec-label">Synced Public Source</div>
         <div class="spec-val">
           ${
             comp.upstream_url
               ? `<a href="${comp.upstream_url}" target="_blank" rel="noopener">wokwi/wokwi-elements (${comp.id}) ↗</a>`
-              : 'Catálogo Físico Tridi + MuJoCo Menagerie'
+              : 'Tridi Physical Catalog + MuJoCo Menagerie'
           }
         </div>
       </div>
       <div class="spec-group">
-        <div class="spec-label">Pines y Terminales Extraídos</div>
+        <div class="spec-label">Extracted Pins and Terminals</div>
         <div class="pin-wrap">${pinsList}</div>
       </div>
       <div class="spec-group">
-        <div class="spec-label">Parámetros Físicos MuJoCo (MJCF)</div>
+        <div class="spec-label">MuJoCo Physical Parameters (MJCF)</div>
         <table class="mini-table">
-          <tr><td>Masa física:</td><td><strong>${mj.mass_kg ?? '—'} kg</strong></td></tr>
-          <tr><td>Articulación / Actuador:</td><td><code>${mj.joint_type ?? mj.sensor_type ?? 'body'}</code> / <code>${
+          <tr><td>Physical mass:</td><td><strong>${mj.mass_kg ?? '—'} kg</strong></td></tr>
+          <tr><td>Joint / Actuator:</td><td><code>${mj.joint_type ?? mj.sensor_type ?? 'body'}</code> / <code>${
             mj.actuator_type ?? '—'
           }</code></td></tr>
-          <tr><td>Ganancia (kp / kv):</td><td><strong>${mj.kp ?? mj.kv ?? '—'}</strong></td></tr>
-          <tr><td>Rango / Fuerza:</td><td><code>${JSON.stringify(
+          <tr><td>Gain (kp / kv):</td><td><strong>${mj.kp ?? mj.kv ?? '—'}</strong></td></tr>
+          <tr><td>Range / Force:</td><td><code>${JSON.stringify(
             mj.ctrlrange ?? mj.range_rad ?? mj.friction ?? '—',
           )}</code></td></tr>
           <tr><td>Damping / Armature:</td><td><code>${mj.damping ?? '—'} / ${mj.armature ?? '—'}</code></td></tr>
@@ -275,19 +275,19 @@ async function start() {
       ${
         mcu.reason || mcu.deadzone_pwm || mcu.locks_timer_on_arduino_uno || mcu.blocking_pulsein_timeout_ms
           ? `<div class="spec-alert">
-              <strong>⚠️ Regla Sim-to-Real en Hardware Físico:</strong><br/>
+              <strong>⚠️ Sim-to-Real Rule on Physical Hardware:</strong><br/>
               ${mcu.reason ?? ''}
-              ${mcu.deadzone_pwm ? `<div>• Zona muerta real medida en piso: <code>PWM &lt; ${mcu.deadzone_pwm}</code> no vence la fricción estática.</div>` : ''}
+              ${mcu.deadzone_pwm ? `<div>• Real deadzone measured on the floor: <code>PWM &lt; ${mcu.deadzone_pwm}</code> does not overcome static friction.</div>` : ''}
               ${
                 mcu.locks_timer_on_arduino_uno
-                  ? `<div>• Secuestra <code>${mcu.locks_timer_on_arduino_uno}</code> en Arduino UNO y apaga PWM en pines <code>D${mcu.disables_pwm_pins_on_arduino_uno.join(
+                  ? `<div>• Takes over <code>${mcu.locks_timer_on_arduino_uno}</code> on the Arduino UNO and disables PWM on pins <code>D${mcu.disables_pwm_pins_on_arduino_uno.join(
                       '/D',
                     )}</code>.</div>`
                   : ''
               }
               ${
                 mcu.blocking_pulsein_timeout_ms
-                  ? `<div>• <code>pulseIn()</code> bloquea la CPU hasta <code>${mcu.blocking_pulsein_timeout_ms} ms</code>; Tridi lo reemplaza por interrupción <code>INT0/INT1</code>.</div>`
+                  ? `<div>• <code>pulseIn()</code> blocks the CPU for up to <code>${mcu.blocking_pulsein_timeout_ms} ms</code>; Tridi replaces it with an <code>INT0/INT1</code> interrupt.</div>`
                   : ''
               }
             </div>`
@@ -299,7 +299,7 @@ async function start() {
   $('comp-joint-slider').oninput = (e) => {
     compAutoSweep = false;
     $('comp-auto-sweep').classList.remove('on');
-    $('comp-auto-sweep').textContent = 'Movimiento Automático: OFF (Manual)';
+    $('comp-auto-sweep').textContent = 'Automatic Motion: OFF (Manual)';
     const comp = getComponent(selectedComponentId);
     const ratio = Number(e.target.value) / 100;
     if (view.sim.model.nu >= 1) {
@@ -317,8 +317,8 @@ async function start() {
     compAutoSweep = !compAutoSweep;
     $('comp-auto-sweep').classList.toggle('on', compAutoSweep);
     $('comp-auto-sweep').textContent = compAutoSweep
-      ? 'Movimiento Automático: ON'
-      : 'Movimiento Automático: OFF (Manual)';
+      ? 'Automatic Motion: ON'
+      : 'Automatic Motion: OFF (Manual)';
   };
 
   // ============================================================================
@@ -347,9 +347,9 @@ async function start() {
       );
     }
 
-    $('stage-title').textContent = 'Ensamblador Visual: 7 Mallas CAD (.stl) + Componentes del Catálogo';
+    $('stage-title').textContent = 'Visual Assembler: 7 CAD Meshes (.stl) + Catalog Components';
     $('stage-subtitle').textContent =
-      'Haz clic en una pieza a la izquierda para resaltarla en 3D o usa el slider de Vista Explosionada';
+      'Click a part on the left to highlight it in 3D, or use the Exploded View slider';
 
     renderStlPartsList();
     renderInoAnalysis();
@@ -365,7 +365,7 @@ async function start() {
           <span class="badge">${p.file}</span>
         </div>
         <div class="item-sub">
-          🔗 <strong>Componente acoplado:</strong> ${p.coupledLabel}<br/>
+          🔗 <strong>Coupled component:</strong> ${p.coupledLabel}<br/>
           📌 <span class="muted">${p.pins}</span>
         </div>
       </div>`;
@@ -433,7 +433,7 @@ async function start() {
 
     $('ino-analysis-box').innerHTML = `
       <div class="spec-group">
-        <div class="spec-label">Mapa de Pines Extraído de <code>LAB4_Robot_Explorador_Autonomo.ino</code></div>
+        <div class="spec-label">Pin Map Extracted from <code>LAB4_Autonomous_Explorer_Robot.ino</code></div>
         <div class="pin-wrap">
           <span class="pin-chip">ENA = D${parsed.pinout.ENA} (PWM Timer0)</span>
           <span class="pin-chip">IN1 = D${parsed.pinout.IN1}</span>
@@ -447,14 +447,14 @@ async function start() {
         </div>
       </div>
       <div class="spec-ok">
-        ✓ <strong>Validación de Hardware Determinista:</strong> Sin conflicto de <code>Timer1</code> (<code>&lt;Servo.h&gt;</code> en D9 no interfiere con PWM de motores en D5/D6) y <code>ECHO</code> en <code>D3</code> soporta interrupción externa <code>INT1</code>.
+        ✓ <strong>Deterministic Hardware Validation:</strong> No <code>Timer1</code> conflict (<code>&lt;Servo.h&gt;</code> on D9 does not interfere with motor PWM on D5/D6) and <code>ECHO</code> on <code>D3</code> supports the external interrupt <code>INT1</code>.
       </div>
       <div class="spec-alert">
-        <strong>🔍 Cuellos de botella detectados en el código original de Luigi:</strong>
+        <strong>🔍 Bottlenecks detected in Luigi's original code:</strong>
         ${parsed.bottlenecks
           .map(
             (b) =>
-              `<div>• <code>${b.type}</code> (${b.count} llamadas, congela hasta <strong>${b.worst_case_ms} ms</strong>) → Solución Tridi: ${b.fix}</div>`,
+              `<div>• <code>${b.type}</code> (${b.count} calls, freezes for up to <strong>${b.worst_case_ms} ms</strong>) → Tridi fix: ${b.fix}</div>`,
           )
           .join('')}
       </div>
@@ -499,27 +499,27 @@ async function start() {
       view.viewer.targetHeight = 0.12;
       view.viewer.camera.position.set(1.15, 0.72, -1.05);
       view.viewer.controls.target.set(0, 0.12, 0);
-      $('lbl-m0').innerHTML = 'Rueda Izquierda (rad/s): <span id="val-m0">0</span>';
-      $('lbl-m1').innerHTML = 'Rueda Derecha (rad/s): <span id="val-m1">0</span>';
-      $('lbl-m2').innerHTML = 'Cuello Servo SG90 (grados): <span id="val-m2">0°</span>';
+      $('lbl-m0').innerHTML = 'Left Wheel (rad/s): <span id="val-m0">0</span>';
+      $('lbl-m1').innerHTML = 'Right Wheel (rad/s): <span id="val-m1">0</span>';
+      $('lbl-m2').innerHTML = 'SG90 Servo Neck (degrees): <span id="val-m2">0°</span>';
       $('box-m2').hidden = !isLab4;
       $('stage-title').textContent = isLab4
-        ? 'Simulación en Arena: Luigi Lab 4 · Política ONNX (luigi-lab4.onnx, 50 Hz)'
-        : 'Simulación en Arena: Luigi Lab 3 · Política ONNX (luigi-lab3.onnx, 50 Hz)';
+        ? 'Arena Simulation: Luigi Lab 4 · ONNX Policy (luigi-lab4.onnx, 50 Hz)'
+        : 'Arena Simulation: Luigi Lab 3 · ONNX Policy (luigi-lab3.onnx, 50 Hz)';
     } else if (isFactory) {
       view.viewer.targetHeight = 0.35;
       view.viewer.camera.position.set(1.55, 0.95, -1.25);
       view.viewer.controls.target.set(0, 0.35, 0);
-      $('lbl-m0').innerHTML = 'Cinta Transportadora (m): <span id="val-m0">0</span>';
-      $('lbl-m1').innerHTML = 'Pistón Neumático Alineador (m): <span id="val-m1">0</span>';
-      $('lbl-m2').innerHTML = 'Prensa Selladora Vertical (m): <span id="val-m2">0</span>';
+      $('lbl-m0').innerHTML = 'Conveyor Belt (m): <span id="val-m0">0</span>';
+      $('lbl-m1').innerHTML = 'Pneumatic Aligner Piston (m): <span id="val-m1">0</span>';
+      $('lbl-m2').innerHTML = 'Vertical Sealing Press (m): <span id="val-m2">0</span>';
       $('box-m2').hidden = false;
-      $('stage-title').textContent = 'Simulación en Arena: Celda Industrial de Empaque Cronometrado (P-4)';
+      $('stage-title').textContent = 'Arena Simulation: Timed Industrial Packaging Cell (P-4)';
     } else {
       view.viewer.targetHeight = 0.75;
       view.viewer.camera.position.set(2.4, 1.4, -1.6);
       view.viewer.controls.target.set(0, 0.75, 0);
-      $('stage-title').textContent = 'Simulación en Arena: Unitree G1 (29 DOF · g1-stand.onnx)';
+      $('stage-title').textContent = 'Arena Simulation: Unitree G1 (29 DOF · g1-stand.onnx)';
     }
     view.viewer.controls.update();
 
@@ -530,33 +530,33 @@ async function start() {
         const sr = view.sim.sensorReadout || { distCm: 92, irProx: 18, dodgeStage: 0 };
         const neckYaw = isLab4 && view.sim.model.nq >= 10 ? qpos[9] : 0;
         const dodgeLabels = [
-          'Crucero ONNX (50 Hz)',
-          '1/4 · Freno activo (-20 rad/s)',
-          '2/4 · Reversa despeje',
-          '3/4 · Giro diferencial 90°',
+          'ONNX cruise (50 Hz)',
+          '1/4 · Active braking (-20 rad/s)',
+          '2/4 · Reverse to clear',
+          '3/4 · 90° differential turn',
         ];
 
         $('arena-telemetry').innerHTML = `
           <table class="mini-table">
-            <tr><td>Política activa:</td><td><strong><code>${isLab4 ? 'luigi-lab4.onnx' : 'luigi-lab3.onnx'}</code> (50 Hz)</strong></td></tr>
-            <tr><td>Posición X, Y chasis:</td><td><strong>${qpos[0].toFixed(2)} m, ${qpos[1].toFixed(2)} m</strong></td></tr>
-            <tr><td>Vel. Rueda Izq (ENA D5):</td><td><code>${qvel[6].toFixed(1)} rad/s</code> (cmd: ${ctrl[0].toFixed(1)})</td></tr>
-            <tr><td>Vel. Rueda Der (ENB D6):</td><td><code>${qvel[7].toFixed(1)} rad/s</code> (cmd: ${ctrl[1].toFixed(1)})</td></tr>
+            <tr><td>Active policy:</td><td><strong><code>${isLab4 ? 'luigi-lab4.onnx' : 'luigi-lab3.onnx'}</code> (50 Hz)</strong></td></tr>
+            <tr><td>Chassis X, Y position:</td><td><strong>${qpos[0].toFixed(2)} m, ${qpos[1].toFixed(2)} m</strong></td></tr>
+            <tr><td>Left Wheel Vel. (ENA D5):</td><td><code>${qvel[6].toFixed(1)} rad/s</code> (cmd: ${ctrl[0].toFixed(1)})</td></tr>
+            <tr><td>Right Wheel Vel. (ENB D6):</td><td><code>${qvel[7].toFixed(1)} rad/s</code> (cmd: ${ctrl[1].toFixed(1)})</td></tr>
             ${
               isLab4
-                ? `<tr><td>Ángulo Cuello SG90 (D9):</td><td><strong>${((neckYaw * 180) / Math.PI).toFixed(1)}°</strong> (Servo.h: ${(
+                ? `<tr><td>SG90 Neck Angle (D9):</td><td><strong>${((neckYaw * 180) / Math.PI).toFixed(1)}°</strong> (Servo.h: ${(
                     90 +
                     (neckYaw * 180) / Math.PI
                   ).toFixed(0)}°)</td></tr>`
                 : `<tr><td>Radar IR APDS-9960 (0x9C):</td><td><strong>${sr.irProx ?? 18} / 255</strong></td></tr>`
             }
-            <tr><td>Radar Ultrasónico (ECHO):</td><td><strong>${sr.distCm} cm</strong> (Raycast MuJoCo)</td></tr>
-            <tr><td>Estado de evasión:</td><td><strong>${dodgeLabels[sr.dodgeStage] || dodgeLabels[0]}</strong></td></tr>
+            <tr><td>Ultrasonic Radar (ECHO):</td><td><strong>${sr.distCm} cm</strong> (Raycast MuJoCo)</td></tr>
+            <tr><td>Avoidance status:</td><td><strong>${dodgeLabels[sr.dodgeStage] || dodgeLabels[0]}</strong></td></tr>
           </table>
         `;
         $('arena-explanation').innerHTML = isLab4
-          ? `<div class="spec-ok"><strong>¿Qué demuestra Luigi Lab 4 (P-2 + J-4)?</strong><br/>En el código original con <code>delay(350)</code>, el robot tenía que frenar en seco 700 ms cada vez que movía el servo SG90. Con <code>luigi-lab4.onnx</code>, el cuello <code>7_cabeza_sensor_servo.stl</code> barre de forma continua mientras las dos ruedas mantienen tracción diferencial y esquivan las paredes a 50 Hz.</div>`
-          : `<div class="spec-ok"><strong>Luigi Lab 3:</strong> Exploración con cono ultrasónico fijo al frente, radar IR APDS-9960 (0x9E) y compensación de zona muerta PWM ≥ 115.</div>`;
+          ? `<div class="spec-ok"><strong>What does Luigi Lab 4 show (P-2 + J-4)?</strong><br/>In the original code with <code>delay(350)</code>, the robot had to stop dead for 700 ms every time it moved the SG90 servo. With <code>luigi-lab4.onnx</code>, the <code>7_cabeza_sensor_servo.stl</code> neck sweeps continuously while the two wheels keep differential drive and dodge the walls at 50 Hz.</div>`
+          : `<div class="spec-ok"><strong>Luigi Lab 3:</strong> Exploration with a fixed front ultrasonic cone, APDS-9960 IR radar (0x9E) and PWM deadzone compensation ≥ 115.</div>`;
       } else if (isFactory) {
         const fr = view.sim.factoryReadout || {
           feedMm: Math.round((qpos[7] ?? 0) * 1000),
@@ -570,31 +570,31 @@ async function start() {
           fixedPlcMode: false,
         };
         const stageNames = [
-          '1. Alimentando caja hacia estación de sellado',
-          '2. Sensor óptico OK → Alineación neumática + Sellado',
-          '3. Despacho de caja sellada a sensor de salida',
-          '4. Retorno de portador para siguiente ciclo',
-          '⚠️ FALLO PLC TIMER FIJO: Prensa baja sobre caja desfasada (Merma)',
+          '1. Feeding box toward the sealing station',
+          '2. Optical sensor OK → Pneumatic alignment + Sealing',
+          '3. Sending the sealed box to the exit sensor',
+          '4. Carrier return for the next cycle',
+          '⚠️ FIXED-TIMER PLC FAULT: Press comes down on a misaligned box (Scrap)',
         ];
-        const stageName = arenaAutoMode ? stageNames[fr.stage] || stageNames[0] : 'Control manual por sliders activo';
+        const stageName = arenaAutoMode ? stageNames[fr.stage] || stageNames[0] : 'Manual slider control active';
         $('arena-telemetry').innerHTML = `
           <table class="mini-table">
-            <tr><td>Etapa del ciclo:</td><td><strong style="color:${fr.crushed ? '#ff5252' : 'inherit'}">${stageName}</strong></td></tr>
-            <tr><td>Cinta Transportadora:</td><td><code>${fr.feedMm} mm</code> (meta: ${(ctrl[0] * 1000).toFixed(0)} mm)</td></tr>
-            <tr><td>Pistón Alineador Lateral:</td><td><code>${fr.pusherMm} mm</code> (meta: ${(ctrl[1] * 1000).toFixed(0)} mm)</td></tr>
-            <tr><td>Prensa Selladora Vertical:</td><td><code>${fr.sealerMm} mm</code> (meta: ${(ctrl[2] * 1000).toFixed(0)} mm)</td></tr>
-            <tr><td>Sensores Ópticos CNY70:</td><td>
-              Entrada: <strong>${fr.sensorEntry ? '🟢 ON' : '⚪ OFF'}</strong> ·
-              Sellado: <strong>${fr.sensorSealer ? '🟢 ON' : '⚪ OFF'}</strong> ·
-              Salida: <strong>${fr.sensorExit ? '🟢 ON' : '⚪ OFF'}</strong>
+            <tr><td>Cycle stage:</td><td><strong style="color:${fr.crushed ? '#ff5252' : 'inherit'}">${stageName}</strong></td></tr>
+            <tr><td>Conveyor Belt:</td><td><code>${fr.feedMm} mm</code> (target: ${(ctrl[0] * 1000).toFixed(0)} mm)</td></tr>
+            <tr><td>Side Aligner Piston:</td><td><code>${fr.pusherMm} mm</code> (target: ${(ctrl[1] * 1000).toFixed(0)} mm)</td></tr>
+            <tr><td>Vertical Sealing Press:</td><td><code>${fr.sealerMm} mm</code> (target: ${(ctrl[2] * 1000).toFixed(0)} mm)</td></tr>
+            <tr><td>CNY70 Optical Sensors:</td><td>
+              Entry: <strong>${fr.sensorEntry ? '🟢 ON' : '⚪ OFF'}</strong> ·
+              Sealing: <strong>${fr.sensorSealer ? '🟢 ON' : '⚪ OFF'}</strong> ·
+              Exit: <strong>${fr.sensorExit ? '🟢 ON' : '⚪ OFF'}</strong>
             </td></tr>
           </table>
           <div style="margin-top:8px">
             <button id="toggle-plc-fault" class="secondary-btn" type="button">
               ${
                 view.sim._factoryFixedTimerMode
-                  ? '✅ Volver a Política Tridi Guiada por Sensores (0% Merma)'
-                  : '⚠️ Simular Fallo de PLC con Timer Fijo (Resbalón en Cinta)'
+                  ? '✅ Back to Sensor-Guided Tridi Policy (0% Scrap)'
+                  : '⚠️ Simulate Fixed-Timer PLC Fault (Belt Slip)'
               }
             </button>
           </div>
@@ -605,16 +605,16 @@ async function start() {
             view.sim._factoryFixedTimerMode = !view.sim._factoryFixedTimerMode;
           };
         }
-        $('arena-explanation').innerHTML = `<div class="spec-ok"><strong>¿Qué demuestra la Celda Industrial (P-4)?</strong><br/>En una empaquetadora real, si una caja resbala en la cinta y el PLC baja la selladora con un <code>timer</code> fijo, aplasta el envase (merma). En MuJoCo entrenamos el ciclo coordinando los 3 actuadores con los sensores ópticos de entrada, sellado y salida.</div>`;
+        $('arena-explanation').innerHTML = `<div class="spec-ok"><strong>What does the Industrial Cell show (P-4)?</strong><br/>In a real packaging machine, if a box slips on the belt and the PLC lowers the sealer on a fixed <code>timer</code>, it crushes the package (scrap). In MuJoCo we train the cycle by coordinating the 3 actuators with the entry, sealing and exit optical sensors.</div>`;
       } else {
         $('arena-telemetry').innerHTML = `
           <table class="mini-table">
-            <tr><td>Política activa:</td><td><strong><code>g1-stand.onnx</code> (300 M pasos, 50 Hz)</strong></td></tr>
-            <tr><td>Altura pelvis Z:</td><td><strong>${qpos[2].toFixed(3)} m</strong></td></tr>
-            <tr><td>Actuadores activos:</td><td><code>29 DOF</code></td></tr>
+            <tr><td>Active policy:</td><td><strong><code>g1-stand.onnx</code> (300 M steps, 50 Hz)</strong></td></tr>
+            <tr><td>Pelvis height Z:</td><td><strong>${qpos[2].toFixed(3)} m</strong></td></tr>
+            <tr><td>Active actuators:</td><td><code>29 DOF</code></td></tr>
           </table>
         `;
-        $('arena-explanation').innerHTML = `<div class="spec-ok"><strong>Unitree G1 (29 DOF):</strong> Usa el botón <strong>💥 Empujar</strong> para aplicar un impulso de 250 N y ver cómo recupera el equilibrio en tiempo real.</div>`;
+        $('arena-explanation').innerHTML = `<div class="spec-ok"><strong>Unitree G1 (29 DOF):</strong> Use the <strong>💥 Push</strong> button to apply a 250 N impulse and watch it recover its balance in real time.</div>`;
       }
     }, 30);
   }

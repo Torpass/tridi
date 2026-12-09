@@ -1,9 +1,9 @@
 # Unitree G1
 
-Modelo MJCF del Unitree G1 (29 articulaciones, sin manos) de [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/unitree_g1), commit `f3b6013` (23 de octubre de 2026), sin cambios. Licencia BSD-3-Clause de Unitree Robotics, en [`LICENSE`](LICENSE).
+MJCF model of the Unitree G1 (29 joints, no hands) from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/unitree_g1), commit `f3b6013` (October 23, 2026), unchanged. BSD-3-Clause license from Unitree Robotics, in [`LICENSE`](LICENSE).
 
-| Archivo | Para qué |
+| File | What for |
 | --- | --- |
-| `scene.xml` + `g1.xml` | Lo que se ve hoy: colisiones con las mallas y motores rígidos (`kp=500`), con los que el robot se sostiene de pie sin política |
-| `scene_mjx.xml` + `g1_mjx.xml` | Para entrenar: colisiones con cápsulas y esferas, pasos de 4 ms y motores más blandos (`kp=75` en la mayoría de las articulaciones), pensados para que una política los maneje; trae el keyframe `home` |
-| `assets/` | Las 35 mallas que usan esos dos modelos (se dejaron afuera las de las manos) |
+| `scene.xml` + `g1.xml` | What you see today: collisions with the meshes and stiff motors (`kp=500`), which keep the robot standing without a policy |
+| `scene_mjx.xml` + `g1_mjx.xml` | For training: collisions with capsules and spheres, 4 ms steps and softer motors (`kp=75` on most joints), meant to be driven by a policy; includes the `home` keyframe |
+| `assets/` | The 35 meshes those two models use (the hand meshes were left out) |

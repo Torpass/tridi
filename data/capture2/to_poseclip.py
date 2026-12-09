@@ -1,11 +1,11 @@
-"""GVHMR's SMPL-X (gvhmr_mac.py) + optional WiLoR hands (wilor_mac.py) -> PoseClip v2 (docs/contrato.md).
+"""GVHMR's SMPL-X (gvhmr_mac.py) + optional WiLoR hands (wilor_mac.py) -> PoseClip v2 (docs/contract.md).
 
 Runs in GVHMR's environment (needs smplx, scipy and torch):
 
     data/thirdparty/GVHMR/.venv/bin/python data/capture2/to_poseclip.py <video>.gvhmr.npz [--hands <video>.wilor.npz] [--out-dir DIR] [--raw]
 
 Writes clip_<video>-gvhmr.json and .npz in --out-dir (default: a clips/ folder next to the .npz), as
-docs/contrato.md's PoseClip v2: y up, z toward the camera, the first frame's hips at (0, 0, 0). Every
+docs/contract.md's PoseClip v2: y up, z toward the camera, the first frame's hips at (0, 0, 0). Every
 v1 field (the 33 MediaPipe points in `joints`) is kept so v1 readers work without changes; v2 adds:
 - SMPL-X parameters in the contract's space (in the .npz: betas, transl, global_orient, body_pose,
   left_hand_pose, right_hand_pose) and `betas` in the JSON;
@@ -95,7 +95,7 @@ WILOR_FOCAL_RATIO = 5000.0 / 256.0
 # while rejecting another person's hand across the frame.
 MAX_WRIST_IMAGE_DIST = 0.30
 
-# Foot contact thresholds (docs/contrato.md, matching physics/src/motion.js and training/balance.py):
+# Foot contact thresholds (docs/contract.md, matching physics/src/motion.js and training/balance.py):
 # a foot is planted when its heel or big toe is within 2 cm of the floor and its horizontal speed <= 0.15 m/s.
 CONTACT_HEIGHT_M = 0.02
 CONTACT_SPEED_MPS = 0.15

@@ -6,7 +6,7 @@ Videos: chunked upload -> queue -> PoseClip, with progress per stage. Camera cli
 as PoseClips (POST /clips). Any clip can then be trained: a second queue, one at a time, runs
 retarget -> training (every checkpoint exported to ONNX) -> data (the dataset, then the delivery),
 each as a subprocess, and serves the motion, the policies, the dataset and the delivery. The API is
-in docs/contrato.md ("API del servidor de video", "La entrega de un clip"). Only PoseClips and what
+in docs/contract.md ("Video server API", "The delivery of a clip"). Only PoseClips and what
 training makes from them are kept; videos are deleted once processed. Jobs and trainings live in
 memory: a restart forgets them (their files stay on disk). The phone-as-camera relay (POST /live,
 data/relay.py) is mounted here too: pose frames pass through memory and are never stored.
@@ -114,7 +114,7 @@ WRITE_RATE_PER_MIN = int(os.environ.get("TRIDI_WRITE_RATE_PER_MIN", 20))
 WRITE_WINDOW_S = 60.0
 _write_hits: dict[str, list[float]] = {}
 
-# The files of a delivery (docs/contrato.md, "La entrega de un clip"): only these names are served.
+# The files of a delivery (docs/contract.md, "The delivery of a clip"): only these names are served.
 DELIVERY_FILES = {
     "delivery.json": "application/json", "replay.json": "application/json", "policy.json": "application/json",
     "motion.json": "application/json", "poseclip.json": "application/json", "scene.json": "application/json",
@@ -196,7 +196,7 @@ pending: list[str] = []  # job ids in the queue, for "position"
 
 def _get(table: dict, key: str, what: str):
     if not ID.match(key) or key not in table:
-        raise HTTPException(404, f"{what} no existe")
+        raise HTTPException(404, f"{what} does not exist")
     return table[key]
 
 
@@ -225,8 +225,8 @@ def _lift_capture2(job: Job, video: Video, subject: Subject) -> dict:
         capture_output=True, text=True,
     )
     if res.returncode != 0 or not gvhmr_npz.exists():
-        tail = (res.stderr or res.stdout or "").strip().splitlines()[-1:] or ["falló GVHMR"]
-        raise RuntimeError(f"no se pudo reconstruir el cuerpo 3D (GVHMR): {tail[0][:240]}")
+        tail = (res.stderr or res.stdout or "").strip().splitlines()[-1:] or ["GVHMR failed"]
+        raise RuntimeError(f"could not rebuild the 3D body (GVHMR): {tail[0][:240]}")
     video.progress = 0.55
     hands_args: list[str] = []
     if WILOR_PYTHON.exists():
@@ -244,8 +244,8 @@ def _lift_capture2(job: Job, video: Video, subject: Subject) -> dict:
     )
     produced = sorted(out_clips.glob("clip_*.json")) if out_clips.exists() else []
     if res_p.returncode != 0 or not produced:
-        tail = (res_p.stderr or res_p.stdout or "").strip().splitlines()[-1:] or ["falló to_poseclip"]
-        raise RuntimeError(f"no se pudo armar el PoseClip v2: {tail[0][:240]}")
+        tail = (res_p.stderr or res_p.stdout or "").strip().splitlines()[-1:] or ["to_poseclip failed"]
+        raise RuntimeError(f"could not build the PoseClip v2: {tail[0][:240]}")
     clip = json.loads(produced[0].read_text())
     (DATA_DIR / "clips").mkdir(parents=True, exist_ok=True)
     clip_id = _clip_id(video.name, DATA_DIR / "clips")
@@ -273,7 +273,7 @@ def _process_video(job: Job, video: Video) -> None:
         frames, fps = cap.get(cv2.CAP_PROP_FRAME_COUNT), cap.get(cv2.CAP_PROP_FPS) or 30.0
         cap.release()
         if frames / fps > MAX_DURATION_S:
-            raise RuntimeError(f"el video dura {frames / fps:.0f} s y el máximo es {MAX_DURATION_S:.0f} s: recórtalo")
+            raise RuntimeError(f"the video lasts {frames / fps:.0f} s and the maximum is {MAX_DURATION_S:.0f} s: trim it")
         video.stage, video.progress = "tracking", 0.0
         video.tracking = track_people(video.path, progress)
         tr = video.tracking
@@ -324,7 +324,7 @@ def _worker() -> None:
                 video.done_at = time.time()
             except Exception as e:  # one broken video must not stop the others
                 video.stage = "failed"
-                video.error = str(e) if isinstance(e, RuntimeError) else f"error inesperado: {e}"
+                video.error = str(e) if isinstance(e, RuntimeError) else f"unexpected error: {e}"
                 video.delete()
             if job.cancelled:  # cancelled while this video ran
                 video.delete()
@@ -369,7 +369,7 @@ def _check_write_rate(request: Request) -> None:
         hits = [t for t in _write_hits.get(ip, []) if now - t < WRITE_WINDOW_S]
         if len(hits) >= WRITE_RATE_PER_MIN:
             _write_hits[ip] = hits
-            raise HTTPException(429, f"demasiadas solicitudes seguidas ({WRITE_RATE_PER_MIN}/min): espera un minuto")
+            raise HTTPException(429, f"too many requests in a row ({WRITE_RATE_PER_MIN}/min): wait a minute")
         hits.append(now)
         _write_hits[ip] = hits
 
@@ -388,7 +388,7 @@ def _unpack(upload: Upload, job_dir: Path, assembled: Path) -> list[Video]:
     try:
         zf = zipfile.ZipFile(assembled)
     except zipfile.BadZipFile:
-        raise HTTPException(422, "el .zip está dañado")
+        raise HTTPException(422, "the .zip is damaged")
     videos = []
     with zf:
         members = [
@@ -397,10 +397,10 @@ def _unpack(upload: Upload, job_dir: Path, assembled: Path) -> list[Video]:
             and not Path(m.filename).name.startswith(".") and "__MACOSX" not in m.filename
         ]
         if not members:
-            raise HTTPException(422, "el .zip no tiene videos")
+            raise HTTPException(422, "the .zip has no videos")
         if sum(m.file_size for m in members) > MAX_UPLOAD * 4:
             # A small .zip that expands to many times the upload limit is a zip bomb, not a dataset.
-            raise HTTPException(413, "el .zip descomprimido es demasiado grande")
+            raise HTTPException(413, "the unzipped .zip is too large")
         for n, m in enumerate(members):
             # Member names come from the user: only the extension is kept, never the path.
             path = job_dir / f"{n}{Path(m.filename).suffix.lower()}"
@@ -433,7 +433,7 @@ async def _security_headers(request: Request, call_next):
     return res
 
 
-app.include_router(relay.router)  # the phone as the live camera (docs/contrato.md)
+app.include_router(relay.router)  # the phone as the live camera (docs/contract.md)
 
 
 class NewUpload(BaseModel):
@@ -455,12 +455,12 @@ def health() -> dict:
 def create_upload(body: NewUpload, request: Request) -> dict:
     _check_write_rate(request)
     if len(uploads) >= MAX_ACTIVE_UPLOADS:
-        raise HTTPException(429, f"hay {MAX_ACTIVE_UPLOADS} subidas en curso: intenta en un minuto")
+        raise HTTPException(429, f"there are {MAX_ACTIVE_UPLOADS} uploads in progress: try again in a minute")
     ext = Path(body.filename).suffix.lower()
     if ext not in UPLOAD_EXTS:
-        raise HTTPException(415, f"tipo no soportado ({ext or 'sin extensión'}): sube {', '.join(sorted(UPLOAD_EXTS))}")
+        raise HTTPException(415, f"unsupported type ({ext or 'no extension'}): upload {', '.join(sorted(UPLOAD_EXTS))}")
     if not 0 < body.size <= MAX_UPLOAD:
-        raise HTTPException(413, f"el archivo debe pesar entre 1 byte y {MAX_UPLOAD // 2**20} MB")
+        raise HTTPException(413, f"the file must weigh between 1 byte and {MAX_UPLOAD // 2**20} MB")
     up = Upload(uuid.uuid4().hex, Path(body.filename).name, body.size, -(-body.size // CHUNK_SIZE))
     up.dir.mkdir(parents=True)
     uploads[up.id] = up
@@ -469,17 +469,17 @@ def create_upload(body: NewUpload, request: Request) -> dict:
 
 @app.put("/uploads/{upload_id}/chunks/{index}")
 async def put_chunk(upload_id: str, index: int, request: Request) -> dict:
-    up: Upload = _get(uploads, upload_id, "la subida")
+    up: Upload = _get(uploads, upload_id, "the upload")
     if not 0 <= index < up.total_chunks:
-        raise HTTPException(416, f"el pedazo {index} no existe (son {up.total_chunks})")
+        raise HTTPException(416, f"chunk {index} does not exist (there are {up.total_chunks})")
     expected = min(CHUNK_SIZE, up.size - index * CHUNK_SIZE)
     data = bytearray()
     async for part in request.stream():
         data += part
         if len(data) > expected:
-            raise HTTPException(413, f"el pedazo {index} debe tener {expected} bytes")
+            raise HTTPException(413, f"chunk {index} must have {expected} bytes")
     if len(data) != expected:
-        raise HTTPException(400, f"el pedazo {index} llegó con {len(data)} bytes de {expected}")
+        raise HTTPException(400, f"chunk {index} arrived with {len(data)} bytes of {expected}")
     (up.dir / f"{index:06d}.part").write_bytes(data)
     up.received.add(index)
     up.touched = time.time()
@@ -488,7 +488,7 @@ async def put_chunk(upload_id: str, index: int, request: Request) -> dict:
 
 @app.delete("/uploads/{upload_id}", status_code=204)
 def cancel_upload(upload_id: str) -> Response:
-    up: Upload = _get(uploads, upload_id, "la subida")
+    up: Upload = _get(uploads, upload_id, "the upload")
     shutil.rmtree(up.dir, ignore_errors=True)
     del uploads[up.id]
     return Response(status_code=204)
@@ -496,19 +496,19 @@ def cancel_upload(upload_id: str) -> Response:
 
 @app.get("/uploads/{upload_id}")
 def get_upload(upload_id: str) -> dict:
-    up: Upload = _get(uploads, upload_id, "la subida")
+    up: Upload = _get(uploads, upload_id, "the upload")
     return {"received": sorted(up.received), "total_chunks": up.total_chunks}
 
 
 @app.post("/uploads/{upload_id}/complete", status_code=202)
 def complete_upload(upload_id: str) -> dict:
-    up: Upload = _get(uploads, upload_id, "la subida")
+    up: Upload = _get(uploads, upload_id, "the upload")
     with lock:
         if len(pending) >= MAX_PENDING_JOBS:
-            raise HTTPException(429, f"la cola de videos está llena ({MAX_PENDING_JOBS} en espera): intenta en un momento")
+            raise HTTPException(429, f"the video queue is full ({MAX_PENDING_JOBS} waiting): try again in a moment")
     missing = sorted(set(range(up.total_chunks)) - up.received)
     if missing:
-        raise HTTPException(409, f"faltan {len(missing)} pedazos, el primero es el {missing[0]}")
+        raise HTTPException(409, f"{len(missing)} chunks are missing, the first one is {missing[0]}")
     job = Job(uuid.uuid4().hex, [])
     job.dir.mkdir(parents=True)
     assembled = job.dir / f"upload{Path(up.filename).suffix.lower()}"
@@ -530,7 +530,7 @@ def complete_upload(upload_id: str) -> dict:
 
 @app.get("/jobs/{job_id}")
 def get_job(job_id: str) -> dict:
-    job: Job = _get(jobs, job_id, "el trabajo")
+    job: Job = _get(jobs, job_id, "the job")
     with lock:
         position = pending.index(job_id) if job_id in pending else 0
     return {"job_id": job.id, "state": job.state, "position": position, "videos": [v.public() for v in job.videos]}
@@ -538,7 +538,7 @@ def get_job(job_id: str) -> dict:
 
 @app.delete("/jobs/{job_id}", status_code=204)
 def cancel_job(job_id: str) -> Response:
-    job: Job = _get(jobs, job_id, "el trabajo")
+    job: Job = _get(jobs, job_id, "the job")
     job.cancelled = True
     with lock:
         if job_id in pending:
@@ -551,9 +551,9 @@ def cancel_job(job_id: str) -> Response:
 
 
 def _video(job_id: str, n: int) -> tuple[Job, Video]:
-    job: Job = _get(jobs, job_id, "el trabajo")
+    job: Job = _get(jobs, job_id, "the job")
     if not 0 <= n < len(job.videos):
-        raise HTTPException(404, f"el video {n} no existe")
+        raise HTTPException(404, f"video {n} does not exist")
     return job, job.videos[n]
 
 
@@ -561,10 +561,10 @@ def _video(job_id: str, n: int) -> tuple[Job, Video]:
 def first_frame(job_id: str, n: int) -> FileResponse:
     _, video = _video(job_id, n)
     if video.deleted:
-        raise HTTPException(410, "el video ya se borró: solo se guardan los clips")
+        raise HTTPException(410, "the video was already deleted: only the clips are kept")
     path = video.path.with_suffix(".first.jpg")
     if not path.exists():
-        raise HTTPException(409, "el primer cuadro está listo cuando termina la etapa tracking")
+        raise HTTPException(409, "the first frame is ready when the tracking stage ends")
     return FileResponse(path, media_type="image/jpeg")
 
 
@@ -572,12 +572,12 @@ def first_frame(job_id: str, n: int) -> FileResponse:
 def choose_subject(job_id: str, n: int, body: Click) -> dict:
     job, video = _video(job_id, n)
     if video.deleted:
-        raise HTTPException(410, "el video ya se borró (se guarda 10 minutos): súbelo de nuevo para elegir a otra persona")
+        raise HTTPException(410, "the video was already deleted (it is kept 10 minutes): upload it again to pick another person")
     if video.tracking is None or video.stage in ("tracking", "pose3d", "waiting"):
-        raise HTTPException(409, "se puede elegir otra persona cuando el video termina de procesarse")
+        raise HTTPException(409, "another person can be picked when the video finishes processing")
     first = video.tracking.people_at_first_frame()
     if not any(t.boxes[0][0] <= body.x <= t.boxes[0][2] and t.boxes[0][1] <= body.y <= t.boxes[0][3] for t in first):
-        raise HTTPException(422, "no hay ninguna persona en ese punto del cuadro")
+        raise HTTPException(422, "there is no person at that point of the frame")
     video.click = (body.x, body.y)
     video.stage, video.progress = "waiting", 0.0
     _enqueue(job, n)
@@ -597,33 +597,33 @@ def _number(x) -> bool:
 
 
 def _check_clip(clip) -> str | None:
-    """What is wrong with a PoseClip's shape (docs/contrato.md), or None."""
+    """What is wrong with a PoseClip's shape (docs/contract.md), or None."""
     if not isinstance(clip, dict):
-        return "el cuerpo debe ser un PoseClip (un objeto JSON)"
+        return "the body must be a PoseClip (a JSON object)"
     if clip.get("skeleton") != "mediapipe33":
-        return 'skeleton debe ser "mediapipe33"'
+        return 'skeleton must be "mediapipe33"'
     if not _number(clip.get("fps")) or clip["fps"] <= 0:
-        return "fps debe ser un número mayor que 0"
+        return "fps must be a number greater than 0"
     frames = clip.get("frames")
     if not isinstance(frames, list) or len(frames) < 2:
-        return "frames debe tener al menos 2 cuadros"
+        return "frames must have at least 2 frames"
     for i, f in enumerate(frames):
         joints = f.get("joints") if isinstance(f, dict) else None
         if not isinstance(f, dict) or not _number(f.get("t")) or not isinstance(joints, list) or len(joints) != JOINTS:
-            return f"el cuadro {i} debe tener t y {JOINTS} joints"
+            return f"frame {i} must have t and {JOINTS} joints"
         if not all(isinstance(j, list) and len(j) == 4 and all(_number(v) for v in j) for j in joints):
-            return f"cada joint del cuadro {i} debe ser [x, y, z, visibility]"
+            return f"each joint of frame {i} must be [x, y, z, visibility]"
     if not isinstance(clip.get("quality"), dict) or not _number(clip["quality"].get("valid_ratio")):
-        return "falta quality.valid_ratio"
+        return "quality.valid_ratio is missing"
     return None
 
 
 def _clip_path(clip_id: str) -> Path:
     if not CLIP_ID.match(clip_id):
-        raise HTTPException(404, "el clip no existe")
+        raise HTTPException(404, "the clip does not exist")
     path = DATA_DIR / "clips" / f"{clip_id}.json"
     if not path.exists():
-        raise HTTPException(404, "el clip no existe")
+        raise HTTPException(404, "the clip does not exist")
     return path
 
 
@@ -634,21 +634,21 @@ async def post_clip(request: Request) -> dict:
     async for part in request.stream():
         body += part
         if len(body) > MAX_CLIP_BYTES:
-            raise HTTPException(413, f"el clip pesa más de {MAX_CLIP_BYTES // 2**20} MB")
+            raise HTTPException(413, f"the clip weighs more than {MAX_CLIP_BYTES // 2**20} MB")
     try:
         clip = json.loads(body)
     except (json.JSONDecodeError, UnicodeDecodeError):
-        raise HTTPException(400, "el cuerpo no es JSON")
+        raise HTTPException(400, "the body is not JSON")
     problem = _check_clip(clip)
     if problem:
         raise HTTPException(400, problem)
     duration = clip["frames"][-1]["t"] - clip["frames"][0]["t"]
     if duration > MAX_DURATION_S:
-        raise HTTPException(422, f"el clip dura {duration:.0f} s y el máximo es {MAX_DURATION_S:.0f} s")
+        raise HTTPException(422, f"the clip lasts {duration:.0f} s and the maximum is {MAX_DURATION_S:.0f} s")
     ratio = clip["quality"]["valid_ratio"]
     if ratio < MIN_VALID_RATIO:
-        raise HTTPException(422, f"el cuerpo se vio en el {ratio:.0%} de los cuadros y hace falta el {MIN_VALID_RATIO:.0%}: "
-                                 "graba con el cuerpo entero en cuadro")
+        raise HTTPException(422, f"the body was seen in {ratio:.0%} of the frames and {MIN_VALID_RATIO:.0%} is needed: "
+                                 "record with the whole body in frame")
     # Ids name files: the browser's id is replaced by the server's own.
     with lock:
         (DATA_DIR / "clips").mkdir(parents=True, exist_ok=True)
@@ -657,7 +657,7 @@ async def post_clip(request: Request) -> dict:
         (DATA_DIR / "clips" / f"{clip_id}.json").write_text(json.dumps(clip, separators=(",", ":")))
     # The server never sees the camera's video, so its place is unknown: an empty scene, so that
     # GET /scenes works for every clip.
-    write_scene(empty_scene(clip_id, "Clip de la cámara: el servidor no recibe su video, así que no se ve el lugar."),
+    write_scene(empty_scene(clip_id, "Camera clip: the server does not receive its video, so the place is not seen."),
                 DATA_DIR / "scenes")
     return {"clip_id": clip_id}
 
@@ -749,10 +749,10 @@ def _run_stage(t: Train, stage: str, cmd: list[str], watch=None, log_name: str |
     if watch:
         watch()
     if t.cancelled:
-        raise StageFailed("cancelado")
+        raise StageFailed("cancelled")
     if code != 0:
-        tail = log_path.read_text(errors="replace").strip().splitlines()[-1:] or ["sin salida"]
-        raise StageFailed(f"falló la etapa {stage} (código {code}): {tail[0][:300]}")
+        tail = log_path.read_text(errors="replace").strip().splitlines()[-1:] or ["no output"]
+        raise StageFailed(f"stage {stage} failed (code {code}): {tail[0][:300]}")
 
 
 def _read_progress(t: Train) -> None:
@@ -803,7 +803,7 @@ def _finish(t: Train) -> None:
     motion = DATA_DIR / "motions" / f"{t.clip_id}.json"
     policies = DATA_DIR / "policies"
     if not t.checkpoints:
-        raise StageFailed("el entrenamiento terminó sin exportar ninguna política")
+        raise StageFailed("the training ended without exporting any policy")
     t.steps = t.total_steps
     final = policies / f"{t.checkpoints[-1]['policy_id']}.json"
     dataset = DATA_DIR / "datasets" / f"{t.clip_id}.zip"
@@ -824,7 +824,7 @@ def _finish(t: Train) -> None:
             raise
         # The policy and the dataset are already served: a broken delivery only loses its panel, so
         # the training stays done instead of freeing the clip for another 30-minute training.
-        t.error = f"La política y el dataset están listos; la entrega no se armó: {e}"
+        t.error = f"The policy and the dataset are ready; the delivery could not be built: {e}"
 
 
 def _run_train(t: Train, body) -> None:
@@ -833,7 +833,7 @@ def _run_train(t: Train, body) -> None:
         t.state = "done"
     except Exception as e:  # one broken clip must not stop the queue
         t.state = "failed"
-        t.error = str(e) if isinstance(e, RuntimeError) else f"error inesperado: {e}"
+        t.error = str(e) if isinstance(e, RuntimeError) else f"unexpected error: {e}"
         with lock:
             if train_by_clip.get(t.clip_id) == t.id:
                 del train_by_clip[t.clip_id]  # a failed clip can be trained again
@@ -893,13 +893,13 @@ def _resume(t: Train) -> None:
     _read_progress(t)
     t.pid = None
     if t.cancelled:
-        raise StageFailed("cancelado")
+        raise StageFailed("cancelled")
     if t.stage in (None, "retarget"):
         _train(t)  # seconds of work: start the chain over
     elif t.stage == "training":
         # Not our child: no exit code. A finished run exported its last checkpoint at >= total steps.
         if not t.checkpoints or t.checkpoints[-1]["steps"] < t.total_steps:
-            raise StageFailed("el entrenamiento se cortó mientras el servidor se reiniciaba")
+            raise StageFailed("the training was cut off while the server restarted")
         _finish(t)
     elif t.stage == "data":
         _finish(t)  # the dataset and the delivery take seconds: simply make them again
@@ -924,7 +924,7 @@ def _restore_trains() -> Train | None:
                 adopted = t
             else:
                 t.state = "failed"
-                t.error = "el servidor se reinició y este entrenamiento ya no estaba corriendo"
+                t.error = "the server restarted and this training was no longer running"
                 t.pid = None
                 t.save()
         if t.state == "queued":
@@ -958,11 +958,11 @@ def train_clip(clip_id: str, request: Request) -> dict:
         if existing:
             return {"train_id": existing}
         if len(train_pending) >= TRAIN_WAITING:
-            raise HTTPException(409, f"la cola de entrenamiento está llena ({TRAIN_WAITING} en espera): prueba en un rato")
+            raise HTTPException(409, f"the training queue is full ({TRAIN_WAITING} waiting): try again in a while")
     clip = json.loads(path.read_text())
     ratio = clip.get("quality", {}).get("valid_ratio", 0)
     if ratio < MIN_VALID_RATIO:
-        raise HTTPException(422, f"el cuerpo se vio en el {ratio:.0%} de los cuadros y hace falta el {MIN_VALID_RATIO:.0%} para entrenar")
+        raise HTTPException(422, f"the body was seen in {ratio:.0%} of the frames and {MIN_VALID_RATIO:.0%} is needed to train")
     frames = clip["frames"]
     t = Train(uuid.uuid4().hex, clip_id, round(frames[-1]["t"] - frames[0]["t"], 2))
     with lock:
@@ -976,13 +976,13 @@ def train_clip(clip_id: str, request: Request) -> dict:
 
 @app.get("/train/{train_id}")
 def get_train(train_id: str) -> dict:
-    t: Train = _get(trains, train_id, "el entrenamiento")
+    t: Train = _get(trains, train_id, "the training")
     return t.public(*_position_eta(t))
 
 
 @app.delete("/train/{train_id}", status_code=204)
 def cancel_train(train_id: str) -> Response:
-    t: Train = _get(trains, train_id, "el entrenamiento")
+    t: Train = _get(trains, train_id, "the training")
     t.cancelled = True
     with lock:
         if train_id in train_pending:
@@ -1002,10 +1002,10 @@ def cancel_train(train_id: str) -> Response:
 @app.get("/train/{train_id}/net")
 def get_train_net(train_id: str, request: Request) -> Response:
     """The policy network as it is right now (training/netlive.py), for the web to draw."""
-    t: Train = _get(trains, train_id, "el entrenamiento")
+    t: Train = _get(trains, train_id, "the training")
     path = ROOT / "training" / "runs" / t.id / "net.json"
     if not path.exists():
-        raise HTTPException(404, "la red todavía no empezó a practicar")
+        raise HTTPException(404, "the network has not started practicing yet")
     body = path.read_bytes()
     headers = {"Cache-Control": "no-store"}
     # ~80 KB of JSON every 2 s through the tunnel; gzip leaves ~25 KB (measured on a 40 k-step run).
@@ -1022,33 +1022,33 @@ def _served(folder: str, name: str, pattern: re.Pattern, what: str) -> Path:
     stem = name.rsplit(".", 1)[0]
     path = DATA_DIR / folder / name
     if not pattern.match(stem) or not path.exists():
-        raise HTTPException(404, f"{what} no existe")
+        raise HTTPException(404, f"{what} does not exist")
     return path
 
 
 @app.get("/scenes/{clip_id}.json")
 def get_scene(clip_id: str) -> FileResponse:
-    return FileResponse(_served("scenes", f"{clip_id}.json", CLIP_ID, "la escena"), media_type="application/json")
+    return FileResponse(_served("scenes", f"{clip_id}.json", CLIP_ID, "the scene"), media_type="application/json")
 
 
 @app.get("/motions/{clip_id}.json")
 def get_motion(clip_id: str) -> FileResponse:
-    return FileResponse(_served("motions", f"{clip_id}.json", CLIP_ID, "el movimiento"), media_type="application/json")
+    return FileResponse(_served("motions", f"{clip_id}.json", CLIP_ID, "the motion"), media_type="application/json")
 
 
 @app.get("/policies/{policy_id}.onnx")
 def get_policy_onnx(policy_id: str) -> FileResponse:
-    return FileResponse(_served("policies", f"{policy_id}.onnx", POLICY_ID, "la política"), media_type="application/octet-stream")
+    return FileResponse(_served("policies", f"{policy_id}.onnx", POLICY_ID, "the policy"), media_type="application/octet-stream")
 
 
 @app.get("/policies/{policy_id}.json")
 def get_policy_json(policy_id: str) -> FileResponse:
-    return FileResponse(_served("policies", f"{policy_id}.json", POLICY_ID, "la política"), media_type="application/json")
+    return FileResponse(_served("policies", f"{policy_id}.json", POLICY_ID, "the policy"), media_type="application/json")
 
 
 @app.get("/datasets/{clip_id}.zip")
 def get_dataset(clip_id: str) -> FileResponse:
-    path = _served("datasets", f"{clip_id}.zip", CLIP_ID, "el dataset")
+    path = _served("datasets", f"{clip_id}.zip", CLIP_ID, "the dataset")
     return FileResponse(path, media_type="application/zip", filename=f"{clip_id}.zip")
 
 
@@ -1060,7 +1060,7 @@ def get_delivery_file(clip_id: str, name: str) -> FileResponse:
     # other files are not served while they are being copied (or after a delivery that failed).
     if (not CLIP_ID.match(clip_id) or name not in DELIVERY_FILES or not path.exists()
             or not (folder / "delivery.json").exists()):
-        raise HTTPException(404, "ese archivo de la entrega no existe")
+        raise HTTPException(404, "that delivery file does not exist")
     # The panel reads delivery.json and replay.json; everything else is a download.
     download = name if name not in ("delivery.json", "replay.json") else None
     return FileResponse(path, media_type=DELIVERY_FILES[name], filename=download)
@@ -1098,15 +1098,15 @@ async def register_custom_component(request: Request) -> dict:
     _check_write_rate(request)
     body = await request.json()
     if not isinstance(body, dict):
-        raise HTTPException(400, "el componente debe ser un objeto JSON")
+        raise HTTPException(400, "the component must be a JSON object")
     comp_id = str(body.get("id", "")).strip()
     name = str(body.get("name", "")).strip()
     category = str(body.get("category", "")).strip()
     mujoco_spec = body.get("mujoco")
     if not comp_id or not re.match(r"^[a-z0-9_]{2,64}$", comp_id):
-        raise HTTPException(422, "el id del componente debe usar snake_case alfanumérico")
+        raise HTTPException(422, "the component id must use alphanumeric snake_case")
     if not name or not category or not isinstance(mujoco_spec, dict):
-        raise HTTPException(422, "el componente requiere name, category y bloque mujoco")
+        raise HTTPException(422, "the component requires name, category and a mujoco block")
     bucket = body.get("bucket")
     if bucket not in COMPONENT_BUCKETS:
         if category == "mcu":

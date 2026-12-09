@@ -1,312 +1,312 @@
 # physics/
 
-El robot de Tridi en un motor de física de verdad: el **Unitree G1** (29 articulaciones, 33,3 kg) simulado con **MuJoCo** compilado a WebAssembly, y dibujado con **three.js**. Todo corre en el navegador de quien abre la página; no hay servidor de física.
+Tridi's robot in a real physics engine: the **Unitree G1** (29 joints, 33,3 kg) simulated with **MuJoCo** compiled to WebAssembly, and drawn with **three.js**. Everything runs in the browser of whoever opens the page; there is no physics server.
 
-Hoy el G1 hace dos cosas: se sostiene de pie con sus motores y se cae si lo empujas (todavía no tiene una política que lo equilibre; eso lo va a aprender en `training/`), y **copia tu movimiento desde la cámara** (retargeting, más abajo).
+Today the G1 does two things: it holds itself standing with its motors and falls if you push it (it does not have a policy that balances it yet; it will learn that in `training/`), and it **copies your movement from the camera** (retargeting, below).
 
-## Cómo correrlo
+## How to run it
 
 ```bash
 cd physics
 npm install
-npm run dev      # http://localhost:5173: el G1 de pie, con "Cámara", "Empujar" y "Reiniciar"
-npm run check    # en Node: la física, el retargeting (poses sintéticas y el clip real de caminata) y la política entrenada de training/
-npm run build    # dist/ estático, listo para desplegar
+npm run dev      # http://localhost:5173: the G1 standing, with "Camera", "Push" and "Reset"
+npm run check    # in Node: the physics, the retargeting (synthetic poses and the real walking clip) and the trained policy from training/
+npm run build    # static dist/, ready to deploy
 ```
 
-## Para la web (César): `createSimView`
+## For the web (César): `createSimView`
 
 ```js
-import { createSimView } from 'tridi-physics'; // o '../physics/src/index.js'
+import { createSimView } from 'tridi-physics'; // or '../physics/src/index.js'
 
 const view = await createSimView(canvas, {
-  onProgress: ({ done, total, bytes }) => {},     // mientras bajan MuJoCo y el robot
-  onStats: ({ realtime, pelvisHeight }) => {},    // una vez por segundo
-  theme: { background, ground, gridMajor, gridMinor }, // opcional: colores de la escena (por defecto, oscuros)
+  onProgress: ({ done, total, bytes }) => {},     // while MuJoCo and the robot download
+  onStats: ({ realtime, pelvisHeight }) => {},    // once per second
+  theme: { background, ground, gridMajor, gridMinor }, // optional: scene colors (dark by default)
 });
 view.pause(); view.play(); view.setSpeed(0.5);
 view.reset(); view.push();
-view.mimic(pose);   // copiar a una persona, un cuadro de cámara por llamada (ver más abajo)
-view.playClip(motion); // reproducir un RobotMotion (ver "Un clip completo"); reset() lo rebobina
-await view.retarget(poseClip, { onProgress }); // calcular el RobotMotion de un PoseClip, por tandas, sin congelar la página
-view.clipTime();    // en qué segundo va, para sincronizar lo que se dibuja al lado
-view.stop();        // soltar el clip o la cámara y volver al robot físico, de pie
-await view.loadPolicy(onnxUrl, jsonUrl); // una política entrenada (training/policies/): el robot se equilibra solo
-await view.loadPolicy(onnxUrl, jsonUrl, { motion }); // una de imitación: el robot hace ese clip con física (ver abajo)
-view.clearPolicy(); // quitarla y volver a los motores rígidos
-await view.setWorld(WORLDS[1]); // un mundo de physics/worlds: piso, agarre, viento, masas y motores (ver más abajo)
-view.dispose(); // al desmontar: corta el ciclo y libera WebGL y la memoria de MuJoCo
-view.viewer;    // el lado three.js (camera, controls, targetHeight): para una página que dirige la cámara (la landing)
+view.mimic(pose);   // copy a person, one camera frame per call (see below)
+view.playClip(motion); // play a RobotMotion (see "A full clip"); reset() rewinds it
+await view.retarget(poseClip, { onProgress }); // compute the RobotMotion of a PoseClip, in batches, without freezing the page
+view.clipTime();    // which second it is at, to sync what is drawn next to it
+view.stop();        // drop the clip or the camera and go back to the physical robot, standing
+await view.loadPolicy(onnxUrl, jsonUrl); // a trained policy (training/policies/): the robot balances on its own
+await view.loadPolicy(onnxUrl, jsonUrl, { motion }); // an imitation one: the robot does that clip with physics (see below)
+view.clearPolicy(); // remove it and go back to the rigid motors
+await view.setWorld(WORLDS[1]); // a world from physics/worlds: floor, grip, wind, masses and motors (see below)
+view.dispose(); // on unmount: stops the loop and frees WebGL and MuJoCo's memory
+view.viewer;    // the three.js side (camera, controls, targetHeight): for a page that drives the camera (the landing)
 ```
 
-La web pone el `<canvas>` (con su tamaño en CSS) y los botones; `physics/` pone la escena, el robot, la física y el render. `loadClip` y `loadPolicy` llegan cuando existan `RobotMotion` y la primera `policy.onnx` (ver [`../docs/contrato.md`](../docs/contrato.md)).
+The web provides the `<canvas>` (with its size in CSS) and the buttons; `physics/` provides the scene, the robot, the physics and the render. `loadClip` and `loadPolicy` arrive when `RobotMotion` and the first `policy.onnx` exist (see [`../docs/contract.md`](../docs/contract.md)).
 
-## Copiar a una persona con la cámara (retargeting)
+## Copying a person with the camera (retargeting)
 
 ```js
-import { createLiveCapture } from 'tridi-live'; // data/live, de Juan
+import { createLiveCapture } from 'tridi-live'; // data/live, by Juan
 
 const live = await createLiveCapture(video, { onPose: (pose) => view.mimic(pose) });
 // ...
-live.stop(); view.reset(); // el robot vuelve a la física
+live.stop(); view.reset(); // the robot goes back to physics
 ```
 
-`mimic` recibe exactamente lo que entrega `onPose` (los 33 puntos `world` de MediaPipe, en metros y centrados en la cadera) y deja al G1 en esa pose. Por dentro, en cada cuadro: `pose.js` filtra los puntos y decide cuáles se ven → `retarget.js` los convierte en los 36 valores de `qpos` del G1 (la fila de `RobotMotion` de [`../docs/contrato.md`](../docs/contrato.md)) → `sim.puppet(qpos)` coloca el robot ahí, sin dinámica.
+`mimic` receives exactly what `onPose` delivers (MediaPipe's 33 `world` points, in meters and centered on the hips) and puts the G1 in that pose. Inside, on each frame: `pose.js` filters the points and decides which ones are visible → `retarget.js` turns them into the G1's 36 `qpos` values (the `RobotMotion` row of [`../docs/contract.md`](../docs/contract.md)) → `sim.puppet(qpos)` places the robot there, with no dynamics.
 
-El método es el de Sombra (`real-steel/src/robot.js` en `platanus-ideas`): ejes del cuerpo a partir de hombros y caderas, y cinemática inversa por descenso de coordenadas sobre la cadena real del robot, en vez de fórmulas cerradas. Lo que cambia es que la cadena es el propio modelo de MuJoCo (`mj_kinematics` sobre una copia), así que los ángulos son los de este G1 y no los de una copia en three.js.
+The method is Sombra's (`real-steel/src/robot.js` in `platanus-ideas`): body axes from shoulders and hips, and inverse kinematics by coordinate descent over the robot's real chain, instead of closed-form formulas. What changes is that the chain is the MuJoCo model itself (`mj_kinematics` on a copy), so the angles are those of this G1 and not of a copy in three.js.
 
-| Qué se copia | Cómo |
+| What is copied | How |
 | --- | --- |
-| Rumbo de la pelvis | Del eje de las caderas (de los hombros si las caderas no se ven). El robot sigue vertical |
-| Cintura (3 articulaciones) | Giro e inclinación del torso respecto de las caderas |
-| Brazos y piernas (4 articulaciones cada uno) | Dirección del segmento superior e inferior, medida en el sistema del torso (brazos) o de las caderas (piernas) |
-| Pies | Planos sobre el piso; la pelvis baja hasta que el punto más bajo de un pie lo toca |
-| Dedos (opcional, cámara y clips) | `src/fingers.js` + `src/dex3.js`: manos Inspire de 5 dedos dibujadas sobre `nu=29`, o actuadores físicos vía `createHandActuatorHook` en modelos `Dex3`/`Inspire` |
-| **No** se copia | Cabeza (el G1 no tiene cuello; solo orienta la mirada de referencia) |
+| Pelvis heading | From the hip axis (from the shoulders if the hips are not visible). The robot stays upright |
+| Waist (3 joints) | Twist and tilt of the torso relative to the hips |
+| Arms and legs (4 joints each) | Direction of the upper and lower segment, measured in the torso frame (arms) or the hip frame (legs) |
+| Feet | Flat on the floor; the pelvis goes down until the lowest point of a foot touches it |
+| Fingers (optional, camera and clips) | `src/fingers.js` + `src/dex3.js`: 5-finger Inspire hands drawn on top of `nu=29`, or physical actuators via `createHandActuatorHook` in `Dex3`/`Inspire` models |
+| **Not** copied | Head (the G1 has no neck; it only orients the reference gaze) |
 
-### Actuadores físicos de dedos (`createHandActuatorHook`)
+### Physical finger actuators (`createHandActuatorHook`)
 
-`createHandActuatorHook(mujoco, model, handSpec)` (`src/fingers.js`, conectado en `src/index.js`) detecta por nombre de articulación (`actuator_trntype` / `actuator_trnid` + `jnt_qposadr`, sin asumir `7 + a` para tolerar órdenes distintos entre `<worldbody>` y `<actuator>`) si el MJCF cargado tiene actuadores físicos para `Dex3` (`14` DoF, `nu = 43` en `models/dex3/g1_with_hands.xml`) o `Inspire` (`22` DoF, `nu = 51`). En los modelos actuales de `29` DoF (`nu = 29`) devuelve un *no-op* seguro y conserva intacto el render cosmético de `src/dex3.js` y las políticas ONNX vigentes; además, `src/policy.js` habilita el amortiguamiento de cintura (`índice 12..14`) por `meta.robot === 'unitree_g1'` sin depender de `nu === 29`.
+`createHandActuatorHook(mujoco, model, handSpec)` (`src/fingers.js`, wired in `src/index.js`) detects by joint name (`actuator_trntype` / `actuator_trnid` + `jnt_qposadr`, without assuming `7 + a`, to tolerate different orders between `<worldbody>` and `<actuator>`) whether the loaded MJCF has physical actuators for `Dex3` (`14` DoF, `nu = 43` in `models/dex3/g1_with_hands.xml`) or `Inspire` (`22` DoF, `nu = 51`). In the current `29` DoF models (`nu = 29`) it returns a safe *no-op* and keeps the cosmetic render of `src/dex3.js` and the current ONNX policies intact; also, `src/policy.js` enables waist damping (`index 12..14`) by `meta.robot === 'unitree_g1'` without depending on `nu === 29`.
 
-Para habilitar agarre físico real en futuros MJCF (`43`/`51` DoF) se requieren: actuadores `<position>` con los nombres de articulación de `models/dex3/hands.json` o `models/inspire/hands.json`, geometrías de falanges nombradas `*_collision` y pares explícitos `<contact><pair condim="3" friction="0.8 0.005 0.0001"/>` (obligatorio porque `g1_mjx.xml` desactiva colisiones implícitas con `contype="0" conaffinity="0"`).
+To enable real physical grasping in future MJCFs (`43`/`51` DoF) you need: `<position>` actuators with the joint names from `models/dex3/hands.json` or `models/inspire/hands.json`, phalanx geometries named `*_collision`, and explicit pairs `<contact><pair condim="3" friction="0.8 0.005 0.0001"/>` (required because `g1_mjx.xml` disables implicit collisions with `contype="0" conaffinity="0"`).
 
-Lo que la cámara no ve se queda en la pose de pie: una persona sentada frente a la laptop mueve cintura y brazos y el robot mantiene las piernas.
+What the camera does not see stays in the standing pose: a person sitting in front of the laptop moves waist and arms and the robot keeps its legs.
 
-**Espejo.** Por defecto el robot se mueve como tu reflejo: levantas la mano derecha y sube el brazo que queda del mismo lado de la pantalla, que es el izquierdo del robot (y la vista previa de la cámara también está espejada). Con `createSimView(canvas, { mirror: false })` el robot copia lado con lado, que es lo que van a querer los clips.
+**Mirror.** By default the robot moves like your reflection: you raise your right hand and the arm on the same side of the screen goes up, which is the robot's left (and the camera preview is mirrored too). With `createSimView(canvas, { mirror: false })` the robot copies side to side, which is what clips will want.
 
-**Ejes.** MediaPipe: x a la derecha de la imagen, y hacia abajo, z alejándose de la cámara. Robot (MuJoCo): x adelante, y a su izquierda, z arriba. Una persona de frente a la cámara mira hacia +x del robot. Se verificó con el clip real de caminata de `data/`: el rumbo sale a 90° (hacia donde avanza) y se mueve el brazo del lado que la cámara ve.
+**Axes.** MediaPipe: x to the right of the image, y down, z away from the camera. Robot (MuJoCo): x forward, y to its left, z up. A person facing the camera looks toward the robot's +x. This was verified with the real walking clip from `data/`: the heading comes out at 90° (toward where it moves) and the arm on the side the camera sees is the one that moves.
 
-## Una política entrenada: `view.loadPolicy`
+## A trained policy: `view.loadPolicy`
 
 ```js
-await view.loadPolicy('/policies/g1-stand.onnx', '/policies/g1-stand.json'); // o los bytes y el objeto
-view.push(); // el robot se tambalea y se recupera, o no
-view.reset(); // de pie otra vez
+await view.loadPolicy('/policies/g1-stand.onnx', '/policies/g1-stand.json'); // or the bytes and the object
+view.push(); // the robot wobbles and recovers, or not
+view.reset(); // standing again
 ```
 
-`training/` (Juan) deja en [`../training/policies/`](../training/policies) un `.onnx` y su `.json` por checkpoint. `loadPolicy` los corre con onnxruntime-web: **cada 20 ms** (5 pasos de física de 4 ms) arma la observación de 93 números, le pregunta a la red y escribe sus 29 salidas en `data.ctrl`. Para que se vea la escalera del pitch basta con cargar otro checkpoint (el mismo robot sin entrenar, a medias y entrenado).
+`training/` (Juan) leaves in [`../training/policies/`](../training/policies) one `.onnx` and its `.json` per checkpoint. `loadPolicy` runs them with onnxruntime-web: **every 20 ms** (5 physics steps of 4 ms) it builds the 93-number observation, asks the network and writes its 29 outputs into `data.ctrl`. To show the pitch's ladder it is enough to load another checkpoint (the same robot untrained, half-trained and trained).
 
-| Archivo | Qué hace |
+| File | What it does |
 | --- | --- |
-| `src/policy.js` | Arma la observación como `training/env.py` (`observe`) y aplica la salida. No usa nada del navegador: recibe `ort`, y por eso `npm run check` la prueba en Node |
-| `src/ort.js` | Carga onnxruntime-web **solo cuando se pide una política**, con su WebAssembly (14 MB, 3,7 MB comprimido) servido por nuestro build y con un solo hilo (varios hilos exigen cabeceras de aislamiento que Vercel no manda; la red mide 265 KB y decide en menos de un milisegundo) |
+| `src/policy.js` | Builds the observation like `training/env.py` (`observe`) and applies the output. It uses nothing from the browser: it receives `ort`, and that is why `npm run check` tests it in Node |
+| `src/ort.js` | Loads onnxruntime-web **only when a policy is requested**, with its WebAssembly (14 MB, 3,7 MB compressed) served by our build and with a single thread (several threads need isolation headers that Vercel does not send; the network is 265 KB and decides in less than a millisecond) |
 
-**La política necesita su propio modelo del G1.** Se entrenó sobre `scene_mjx.xml` (motores blandos, paso de 4 ms) y sobre el modelo rígido que se muestra por defecto se caería. `loadPolicy` lee `mjcf` de `policy.json` y cambia el robot a esa escena; `clearPolicy()` vuelve a la rígida. Eso hizo que `sim.advance` sea **asíncrono** (la inferencia de onnxruntime-web siempre devuelve una promesa), y que el visor tenga `rebuild()`.
+**The policy needs its own G1 model.** It was trained on `scene_mjx.xml` (soft motors, 4 ms step) and on the rigid model shown by default it would fall. `loadPolicy` reads `mjcf` from `policy.json` and switches the robot to that scene; `clearPolicy()` goes back to the rigid one. That made `sim.advance` **asynchronous** (onnxruntime-web inference always returns a promise), and gave the viewer a `rebuild()`.
 
-**Cómo se verificó que la observación está bien armada:** si estuviera mal, la red recibiría números sin sentido y el robot se caería aunque todo "corriera". `npm run check` carga las políticas de `training/policies/` en Node, con el mismo WASM de MuJoCo y el mismo onnxruntime-web, y comprueba lo que Juan midió en Python:
+**How we verified that the observation is built correctly:** if it were wrong, the network would receive meaningless numbers and the robot would fall even though everything "ran". `npm run check` loads the policies from `training/policies/` in Node, with the same MuJoCo WASM and the same onnxruntime-web, and checks what Juan measured in Python:
 
-| Prueba | Resultado |
+| Test | Result |
 | --- | --- |
-| `g1-stand` (v2, 40 M de pasos) sin empujones | Se sostiene los 20 s, pelvis a 0,78 m |
-| Empujón de 150 N (de frente, izquierda, atrás y derecha) | Aguanta los cuatro |
-| Empujón de 250 N, el del botón | Aguanta los cuatro (Juan: los cuatro; con la v1 eran 2,2 de 4) |
-| `g1-stand-step-0`, sin entrenar | Se cae a los 1,2 s (Juan: 1,1 s): la prueba sí puede fallar |
+| `g1-stand` (v2, 40 M steps) without pushes | Holds the full 20 s, pelvis at 0,78 m |
+| 150 N push (front, left, back and right) | Withstands all four |
+| 250 N push, the button's | Withstands all four (Juan: all four; with v1 it was 2,2 of 4) |
+| `g1-stand-step-0`, untrained | Falls at 1,2 s (Juan: 1,1 s): the test can indeed fail |
 
-En el navegador, con la v1: 150 N aguantado desde los cuatro lados.
+In the browser, with v1: 150 N withstood from all four sides.
 
-**El botón Empujar (250 N) lo aguanta, con una excepción.** Desde las cuatro direcciones de las pruebas lo aguanta todo, y probado desde 60 direcciones repartidas alrededor del robot aguanta 56 (93 %): las 4 que fallan son seguidas, de 186° a 204° (un sector de unos 20° por detrás), así que el botón, que empuja en una dirección cualquiera, derriba al robot más o menos 1 de cada 15 veces. Es la política `g1-stand`, la política que Juan entrenó en dos vueltas (la primera solo aguantaba 2,2 de 4: es el escalón de 20 M de la escalera). Con 300 N aguanta 3,2 de 4 y con 350 N, 1,2.
+**The Push button (250 N) is withstood, with one exception.** From the four test directions it withstands everything, and tested from 60 directions spread around the robot it withstands 56 (93 %): the 4 that fail are consecutive, from 186° to 204° (a sector of about 20° from behind), so the button, which pushes in any direction, knocks the robot down roughly 1 in 15 times. It is the `g1-stand` policy, the policy Juan trained in two rounds (the first one only withstood 2,2 of 4: it is the 20 M step of the ladder). With 300 N it withstands 3,2 of 4 and with 350 N, 1,2.
 
-### Una política de imitación: el robot hace un clip con física
+### An imitation policy: the robot does a clip with physics
 
 ```js
 await view.loadPolicy('/policies/g1-walk.onnx', '/policies/g1-walk.json', { motion: '/motions/clip_2026-10-23_caminar-perfil_01.json' });
-view.clipTime(); // en qué segundo del clip va, para mover el esqueleto de la persona al lado
-view.push();     // también se lo puede empujar
+view.clipTime(); // which second of the clip it is at, to move the person's skeleton next to it
+view.push();     // it can also be pushed
 ```
 
-Una política con `task: "mimic"` (de `training/imitate.py`) aprendió a hacer **un** clip con sus motores, no a quedarse de pie. `loadPolicy` necesita además el `RobotMotion` de ese clip (`policy.json` dice cuál en `motion`, y se niega si le pasan otro). El robot arranca en la primera pose del clip, lo hace con física y vuelve a empezar al terminarlo, o 1 s después de caerse (la caída del entrenamiento: pelvis bajo 0,5 m o torso inclinado más de 60°), para que no quede tirado el resto del clip.
+A policy with `task: "mimic"` (from `training/imitate.py`) learned to do **one** clip with its motors, not to stay standing. `loadPolicy` also needs that clip's `RobotMotion` (`policy.json` says which one in `motion`, and refuses if given another). The robot starts in the clip's first pose, does it with physics and starts again when it finishes it, or 1 s after falling (the training's fall: pelvis below 0,5 m or torso tilted more than 60°), so it does not stay on the floor for the rest of the clip.
 
-| Archivo | Qué hace |
+| File | What it does |
 | --- | --- |
-| `src/reference.js` | La referencia que sigue la política: el `RobotMotion` limpiado para el modelo de entrenamiento (articulaciones suavizadas 0,1 s, pelvis suavizada 0,3 s en el plano del piso, un pie apoyado en el piso cuadro a cuadro con las cápsulas de los pies) y muestreado en cualquier instante. Es `imitate.Motion` de Python, número por número |
-| `src/policy.js` | La observación de 190 números de `MimicEnv.observe()`: los 93 de la política de pie, la referencia 20 ms adelante y, por cada valor de `lookahead_s`, la referencia en ese instante |
-| `scripts/check-mimic.mjs` | Pone al robot en 40 estados que grabó Python (`training/browser_fixture.py` → `training/policies/g1-walk.fixture.json`) y exige la misma observación y los mismos objetivos de motor |
+| `src/reference.js` | The reference the policy follows: the `RobotMotion` cleaned up for the training model (joints smoothed 0,1 s, pelvis smoothed 0,3 s in the floor plane, one foot planted on the floor frame by frame with the foot capsules) and sampled at any instant. It is Python's `imitate.Motion`, number for number |
+| `src/policy.js` | The 190-number observation of `MimicEnv.observe()`: the 93 of the standing policy, the reference 20 ms ahead and, for each `lookahead_s` value, the reference at that instant |
+| `scripts/check-mimic.mjs` | Puts the robot in 40 states recorded by Python (`training/browser_fixture.py` → `training/policies/g1-walk.fixture.json`) and requires the same observation and the same motor targets |
 
-| Prueba (`npm run check`) | Resultado |
+| Test (`npm run check`) | Result |
 | --- | --- |
-| Observación del navegador contra la de Python, en 40 estados | Iguales: diferencia máxima 3e-8 |
-| Objetivos de los motores | Iguales: 3e-7 rad |
-| Con la limpieza rota a propósito (articulaciones suavizadas 0,2 s en vez de 0,1) | Falla: 0,21 de diferencia. La prueba sí puede fallar |
-| Desde la primera pose, con la física del navegador | Sigue el clip 1,3 s de 11,8, lo mismo que mide Python: `g1-walk` todavía no camina (ver `training/`) |
+| Browser observation against Python's, in 40 states | Equal: max difference 3e-8 |
+| Motor targets | Equal: 3e-7 rad |
+| With the cleanup broken on purpose (joints smoothed 0,2 s instead of 0,1) | Fails: 0,21 difference. The test can indeed fail |
+| From the first pose, with the browser's physics | Follows the clip 1,3 s out of 11,8, the same as Python measures: `g1-walk` does not walk yet (see `training/`) |
 
-## Lugares: `view.setScene(scene)`
+## Places: `view.setScene(scene)`
 
 ```js
-import { SCENES } from 'tridi-physics'; // cocina, depósito, vereda (physics/scenes/*.json)
-await view.setScene(SCENES.find((s) => s.id === 'cocina')); // null la saca
+import { SCENES } from 'tridi-physics'; // kitchen, warehouse, sidewalk (physics/scenes/*.json)
+await view.setScene(SCENES.find((s) => s.id === 'cocina')); // null removes it
 ```
 
-Un lugar es una lista de objetos (cajas y cilindros con tamaño, posición, rumbo y si se pueden mover; formato en [`../docs/contrato.md`](../docs/contrato.md), "Escenas"). `src/scenes.js` genera el MJCF sobre la escena actual: los muebles son geometría sólida y los sueltos, cuerpos libres que caen, se empujan y se vuelcan. Como el robot choca solo por pares de contacto explícitos, cada objeto recibe un par con cada parte del robot que tiene colisión, y los sueltos también con el piso. Se combina con los mundos (cocina con piso resbaloso) y con cualquier política; el modelo se reconstruye en un momento y la política vuelve sola.
+A place is a list of objects (boxes and cylinders with size, position, heading and whether they can move; format in [`../docs/contract.md`](../docs/contract.md), "Scenes"). `src/scenes.js` generates the MJCF on top of the current scene: the furniture is solid geometry and the loose objects are free bodies that fall, get pushed and tip over. Since the robot only collides through explicit contact pairs, each object gets a pair with each robot part that has collision, and the loose ones also with the floor. It combines with the worlds (kitchen with slippery floor) and with any policy; the model is rebuilt in a moment and the policy comes back on its own.
 
-Los muebles de los lugares precargados quedan fuera del pasillo por donde pasa la pelvis de los clips (x de −1,4 a 2,4 m, y de −0,5 a 8,5 m): repitiendo un clip el robot es marioneta y no choca.
+The furniture in the preloaded places stays out of the corridor the clips' pelvis goes through (x from −1,4 to 2,4 m, y from −0,5 to 8,5 m): replaying a clip the robot is a puppet and does not collide.
 
-| Prueba (`scripts/check-scenes.mjs`) | Resultado |
+| Test (`scripts/check-scenes.mjs`) | Result |
 | --- | --- |
-| Cada lugar carga sobre la escena de la política | 36 valores del robot más 7 por objeto suelto |
-| El robot sigue de pie con `g1-stand` | Pelvis a 0,78 m después de 2 s, en los tres |
-| Los objetos sueltos quedan apoyados en el piso | A menos de 1 mm de su altura de reposo |
-| Empujado hacia una pared a 0,4 m | La toca en vez de atravesarla |
-| Empujado hacia una caja de 2 kg a sus pies | La mueve 81 cm |
+| Each place loads on top of the policy's scene | 36 robot values plus 7 per loose object |
+| The robot stays standing with `g1-stand` | Pelvis at 0,78 m after 2 s, in all three |
+| Loose objects rest on the floor | Within 1 mm of their rest height |
+| Pushed toward a wall at 0,4 m | Touches it instead of going through it |
+| Pushed toward a 2 kg box at its feet | Moves it 81 cm |
 
-## Un clip completo: `RobotMotion`
+## A full clip: `RobotMotion`
 
 ```bash
 npm run retarget -- ../data/clips/clip_2026-10-23_caminar-perfil_01.json   # -> motions/<clip_id>.json
-npm run retarget -- <PoseClip.json> --out <carpeta>                         # -> <carpeta>/<clip_id>.json
+npm run retarget -- <PoseClip.json> --out <folder>                         # -> <folder>/<clip_id>.json
 ```
 
-Con `--out` el `RobotMotion` va a otra carpeta: así el servidor de video guarda los de los clips de usuarios sin tocar `motions/`, que está versionada.
+With `--out` the `RobotMotion` goes to another folder: that way the video server stores the ones for user clips without touching `motions/`, which is versioned.
 
-`src/motion.js` (`retargetClip`) hace lo mismo que la cámara en cada cuadro, y le suma lo que solo tiene un clip entero: el **recorrido** y el **rumbo** de la pelvis. Los `RobotMotion` de los clips precargados están en [`motions/`](motions) y los usa `training/` como referencia de imitación.
+`src/motion.js` (`retargetClip`) does the same as the camera on each frame, and adds what only a whole clip has: the pelvis **path** and **heading**. The `RobotMotion`s of the preloaded clips are in [`motions/`](motions) and `training/` uses them as the imitation reference.
 
-| Qué | Cómo |
+| What | How |
 | --- | --- |
-| Posición de la pelvis | El recorrido de las caderas del clip, **escalado por el largo de pierna** del G1 sobre el de la persona (×0,83 en la caminata y ×0,85 en la carrera: las piernas del robot miden 64 cm y las de la persona unos 75 a 77). Sin escalar, el robot daría pasos más cortos que su avance y patinaría |
-| Rumbo de la pelvis | Hacia donde avanza (desplazamiento neto en una ventana de 3 s), solo si avanza a más de 0,25 m/s y coincide con lo que dicen las caderas (a menos de 90°). Si no, el de las caderas. Con 1 s de ventana el rumbo oscilaba ±16° en la caminata; con 3 s, ±10° |
-| Cuando se adopta el rumbo de avance | También se gira el sistema de referencia de la persona en el mismo ángulo, para que las piernas no queden giradas respecto del recorrido |
-| Altura de la pelvis | Se ajusta cada cuadro para que el punto más bajo de un pie toque el piso |
+| Pelvis position | The clip's hip path, **scaled by the G1's leg length** over the person's (×0,83 in the walk and ×0,85 in the run: the robot's legs measure 64 cm and the person's about 75 to 77). Without scaling, the robot would take steps shorter than its forward motion and would slide |
+| Pelvis heading | Toward where it moves (net displacement over a 3 s window), only if it moves faster than 0,25 m/s and agrees with what the hips say (within 90°). Otherwise, the hips' heading. With a 1 s window the heading oscillated ±16° in the walk; with 3 s, ±10° |
+| When the forward heading is adopted | The person's reference frame is also turned by the same angle, so the legs are not twisted relative to the path |
+| Pelvis height | Adjusted each frame so the lowest point of a foot touches the floor |
 
-### Calcularlo en el navegador: `view.retarget(poseClip)`
+### Computing it in the browser: `view.retarget(poseClip)`
 
-Los clips precargados ya tienen su `RobotMotion` guardado en `motions/` (la web lo usa y arranca al instante). Para cualquier otro (el clip sintético, un video que sube el público) `view.retarget(poseClip, { onProgress })` lo calcula en el navegador, **por tandas de 8 ms** que dejan respirar a la página, y devuelve `{ motion, stats }` (o `null` si la vista se destruyó mientras tanto). Mide unos 2 ms por cuadro: el clip sintético de 72 cuadros tarda 0,14 s, con la página a 60 cuadros por segundo y su peor tirón en 25 ms.
+The preloaded clips already have their `RobotMotion` saved in `motions/` (the web uses it and starts instantly). For any other one (the synthetic clip, a video uploaded by the public) `view.retarget(poseClip, { onProgress })` computes it in the browser, **in 8 ms batches** that let the page breathe, and returns `{ motion, stats }` (or `null` if the view was destroyed in the meantime). It takes about 2 ms per frame: the 72-frame synthetic clip takes 0,14 s, with the page at 60 frames per second and its worst stutter at 25 ms.
 
-Calcula sobre su **propio modelo del G1 sin mallas** (`models/unitree_g1/g1_kinematics.xml`, que genera `npm run make-kinematic-model` a partir de `g1.xml`): al retargeting le bastan la cadena cinemática y las esferas de los pies, y cargar las 35 mallas tarda 3 s en un navegador. `npm run check` exige que dé exactamente el mismo movimiento que el modelo completo, y que los `motions/` guardados estén al día con los clips de `data/clips/`. Como no depende de qué modelo muestre la simulación, sirve igual con una política cargada.
+It computes on its **own G1 model without meshes** (`models/unitree_g1/g1_kinematics.xml`, generated by `npm run make-kinematic-model` from `g1.xml`): retargeting only needs the kinematic chain and the foot spheres, and loading the 35 meshes takes 3 s in a browser. `npm run check` requires it to give exactly the same motion as the full model, and the saved `motions/` to be up to date with the clips in `data/clips/`. Since it does not depend on which model the simulation shows, it works the same with a policy loaded.
 
-### Sin temblor: lo que se ve en pantalla
+### No jitter: what is shown on screen
 
-El video trae el temblor de MediaPipe cuadro a cuadro, y el robot lo copiaba: se veía inestable aunque no se cayera. Ahora se limpia en los dos caminos que dibujan al robot como marioneta:
+The video brings MediaPipe's frame-to-frame jitter, and the robot copied it: it looked unstable even though it did not fall. Now it is cleaned up on the two paths that draw the robot as a puppet:
 
-| Camino | Qué se hace | Caminata real de `data/clips/`, crudo → ahora |
+| Path | What is done | Real walk from `data/clips/`, raw → now |
 | --- | --- | --- |
-| `playClip` | `smoothForDisplay` (`src/motion.js`): la referencia limpia del entrenamiento (`reference.js`) y la altura de la pelvis suavizada 0,2 s | Aceleración vertical de la pelvis 24,4 → 3,2 m/s² (p95; una persona camina con 2 a 5), rodilla 191 → 77 rad/s², pies a menos de 2 cm del piso en el 95 % de los cuadros. Desde el suavizado de `data/` los clips ya llegan con 11,5 y 95 |
-| `mimic` (cámara) | `createRobotPoseFilter` (`src/filters.js`): One Euro sobre la altura, el rumbo y las 29 articulaciones del robot | Pelvis 22,2 → 3,0 m/s², rodilla 166 → 60 rad/s², a cambio de 33 ms de retraso (un cuadro de cámara). Con el filtro de `data/live` la cámara ya llega con 12,6 y 75 |
+| `playClip` | `smoothForDisplay` (`src/motion.js`): the clean training reference (`reference.js`) and the pelvis height smoothed 0,2 s | Pelvis vertical acceleration 24,4 → 3,2 m/s² (p95; a person walks with 2 to 5), knee 191 → 77 rad/s², feet within 2 cm of the floor in 95 % of frames. Since the smoothing in `data/`, the clips already arrive with 11,5 and 95 |
+| `mimic` (camera) | `createRobotPoseFilter` (`src/filters.js`): One Euro on the height, the heading and the robot's 29 joints | Pelvis 22,2 → 3,0 m/s², knee 166 → 60 rad/s², at the cost of 33 ms of delay (one camera frame). With the `data/live` filter the camera already arrives with 12,6 and 75 |
 
-`scripts/check-smooth.mjs` lo exige en `npm run check`. El entrenamiento sigue usando la referencia sin el suavizado extra de la altura: los pies de una política tienen que estar de verdad en el piso.
+`scripts/check-smooth.mjs` requires it in `npm run check`. Training still uses the reference without the extra height smoothing: a policy's feet have to really be on the floor.
 
-**El pie apoyado patinaba.** El recorrido de la pelvis (el de la persona, escalado a las piernas del G1) da 7,5 m en la caminata, pero la zancada del robot da 9,8 m: el pie que carga el peso se deslizaba hacia atrás a 0,35 m/s (mediana), como en una cinta, y la caminata se veía como un *moonwalk*. `playClip(motion, { plantFeet: true })` rehace el recorrido horizontal desde el pie más bajo (lo que ese pie se mueve respecto a la pelvis es la pelvis moviéndose al revés, como hace `data/lift.py` con la persona) y lo suaviza 0,2 s: el pie baja a 0,13 m/s (`motion.js`, `plantFeet`, con la medición de las alternativas). Es opcional porque solo vale para caminar: en una carrera el pie más bajo va en el aire durante el vuelo (la carrera pasaba de 8,8 m a 0,5 m) y en los *jumping jacks* los pies que se abren mecerían la pelvis. La landing lo usa en Capture; `check-smooth.mjs` lo mide.
+**The planted foot slid.** The pelvis path (the person's, scaled to the G1's legs) gives 7,5 m in the walk, but the robot's stride gives 9,8 m: the foot carrying the weight slid backward at 0,35 m/s (median), like on a treadmill, and the walk looked like a *moonwalk*. `playClip(motion, { plantFeet: true })` rebuilds the horizontal path from the lowest foot (how much that foot moves relative to the pelvis is the pelvis moving the opposite way, as `data/lift.py` does with the person) and smooths it 0,2 s: the foot drops to 0,13 m/s (`motion.js`, `plantFeet`, with the measurement of the alternatives). It is optional because it only works for walking: in a run the lowest foot is in the air during flight (the run went from 8,8 m to 0,5 m) and in *jumping jacks* the feet opening would rock the pelvis. The landing uses it in Capture; `check-smooth.mjs` measures it.
 
-### Reproducirlo: `view.playClip(motion)`
+### Playing it: `view.playClip(motion)`
 
 ```js
 const motion = await (await fetch('/motions/clip_2026-10-23_caminar-perfil_01.json')).json();
-view.playClip(motion);               // en bucle; { loop: false } sostiene el último cuadro
-view.playClip(motion, { plantFeet: true }); // un clip que camina: el pie apoyado no patina (ver arriba)
+view.playClip(motion);               // looping; { loop: false } holds the last frame
+view.playClip(motion, { plantFeet: true }); // a walking clip: the planted foot does not slide (see above)
 ```
 
-Sin dinámica, igual que `mimic`: el G1 se coloca en cada pose. Usa los mismos controles que la simulación: `pause()`, `play()` y `setSpeed()` valen para el clip, y `reset()` lo rebobina. Como el esqueleto de la web, avanza con `tiempo real × velocidad`, así que los dos siguen juntos; para engancharse al segundo exacto está `clipTime()` y `seek(s)`. Un clip de 24 a 30 cuadros por segundo se muestra a 60 mezclando los cuadros vecinos (`sampleMotion`). **Empujar** durante un clip lo suelta y vuelve al robot físico, que es el que se cae. Rechaza un `RobotMotion` de otro robot.
+No dynamics, like `mimic`: the G1 is placed in each pose. It uses the same controls as the simulation: `pause()`, `play()` and `setSpeed()` apply to the clip, and `reset()` rewinds it. Like the web's skeleton, it advances with `real time × speed`, so the two stay together; to lock onto the exact second there are `clipTime()` and `seek(s)`. A clip at 24 to 30 frames per second is shown at 60 by blending neighboring frames (`sampleMotion`). **Push** during a clip drops it and goes back to the physical robot, which is the one that falls. It rejects a `RobotMotion` from another robot.
 
-### Calidad medida con los clips de Juan
+### Quality measured with Juan's clips
 
-| Clip | Cuadros | Seguidos | Alcance (≤ 8 cm) | Rumbo | Pie apoyado, deslizamiento* |
+| Clip | Frames | Tracked | Reach (≤ 8 cm) | Heading | Planted foot, sliding* |
 | --- | --- | --- | --- | --- | --- |
-| Caminata de perfil | 356 | 100 % | 100 % | 89° a 108° (el recorrido va a 98°) | **0,31** de la velocidad de la pelvis; la persona en los datos: 0,41 |
-| Carrera de perfil | 92 | 97 % | 97 % | 68° a 87° | 0,91 (persona: 0,84): hay fases de vuelo, sin pie apoyado |
+| Side walk | 356 | 100 % | 100 % | 89° to 108° (the path goes at 98°) | **0,31** of the pelvis speed; the person in the data: 0,41 |
+| Side run | 92 | 97 % | 97 % | 68° to 87° | 0,91 (person: 0,84): there are flight phases, with no planted foot |
 
-\* En cada instante el pie más lento es el apoyado; su velocidad sobre una ventana de 0,3 s, dividida por la de la pelvis (0 sería un pie clavado). Se mide sobre una ventana y no cuadro a cuadro porque el temblor de MediaPipe infla la velocidad: cuadro a cuadro la pelvis humana salía a 1,19 m/s cuando el avance real es de 0,71.
+\* At each instant the slowest foot is the planted one; its speed over a 0,3 s window, divided by the pelvis's (0 would be a nailed-down foot). It is measured over a window and not frame by frame because MediaPipe's jitter inflates the speed: frame by frame the human pelvis came out at 1,19 m/s when the real forward speed is 0,71.
 
-**El robot no agrega deslizamiento: patina menos que la persona de los datos.** El que queda viene de la profundidad de MediaPipe, que es lo que peor mide. Para `training/`, un pie que patina un 30 % de la velocidad no es un problema de la referencia: la recompensa de imitación la sigue de forma aproximada.
+**The robot does not add sliding: it slides less than the person in the data.** What remains comes from MediaPipe's depth, which is what it measures worst. For `training/`, a foot that slides at 30 % of the speed is not a problem with the reference: the imitation reward follows it approximately.
 
-### Qué se midió
+### What was measured
 
-| Qué | Valor |
+| What | Value |
 | --- | --- |
-| Tiempo por cuadro (IK de cintura, 4 miembros y 2 pies) | 1,7 ms, en Node con el WASM; un cuadro de cámara dura 33 ms |
-| Error de alcance, poses sintéticas | 2,0 a 2,7 cm (hay un sesgo de 2 cm a propósito: `JOINT_PENALTY`, para preferir posturas naturales) |
-| Clip real de caminata (356 cuadros) | Los 356 seguidos, error mediano 3,2 cm y máximo 4,9 cm, rodilla entre 0 y 1,3 rad |
-| Alcance del brazo del G1 | 30 cm del hombro a la muñeca: es corto, el robot no llega a donde llega una persona |
+| Time per frame (IK of waist, 4 limbs and 2 feet) | 1,7 ms, in Node with the WASM; a camera frame lasts 33 ms |
+| Reach error, synthetic poses | 2,0 to 2,7 cm (there is a 2 cm bias on purpose: `JOINT_PENALTY`, to prefer natural postures) |
+| Real walking clip (356 frames) | All 356 tracked, median error 3,2 cm and max 4,9 cm, knee between 0 and 1,3 rad |
+| G1 arm reach | 30 cm from shoulder to wrist: it is short, the robot does not reach where a person reaches |
 
-### Piernas que no se cruzan
+### Legs that do not cross
 
-De perfil, el costado de cada pierna sale de la profundidad de MediaPipe, que es lo que peor mide, y la IK de la pierna solo fija rodilla y tobillo: con la pierna estirada el giro de la cadera queda libre. En la caminata eso giraba la cadera izquierda entre 27° y 71°, cerraba las dos piernas contra su tope y **cruzaba los pies en el 12 % de los cuadros**. `retarget.js` ahora:
+From the side, the sideways position of each leg comes from MediaPipe's depth, which is what it measures worst, and the leg IK only fixes knee and ankle: with the leg straight, the hip twist is left free. In the walk that twisted the left hip between 27° and 71°, closed both legs against their limit and **crossed the feet in 12 % of frames**. `retarget.js` now:
 
-- penaliza más el giro de la cadera (`HIP_TWIST_PENALTY`) y cerrar la pierna hacia adentro (`HIP_INWARD_PENALTY`), no abrirla (los jumping jacks la abren);
-- no deja que un segmento de la pierna apunte más de 5° hacia la otra pierna, medido en el marco de las caderas (`MAX_LEG_INWARD`).
+- penalizes hip twist more (`HIP_TWIST_PENALTY`) and closing the leg inward (`HIP_INWARD_PENALTY`), not opening it (jumping jacks open it);
+- does not let a leg segment point more than 5° toward the other leg, measured in the hip frame (`MAX_LEG_INWARD`).
 
-| Clip de `data/clips/` | Pies cruzados (antes → ahora) | Giro de cadera p95 | Alcance (≤ 8 cm) |
+| Clip from `data/clips/` | Crossed feet (before → now) | Hip twist p95 | Reach (≤ 8 cm) |
 | --- | --- | --- | --- |
-| Caminata | 12 % → 0 % | 68° → 19° | 100 % |
-| Carrera | 7 % → 0 % | 48° → 9° | 97 % |
-| Jumping jacks | 0 % → 0 % (abre las piernas 24°, igual que antes) | 39° → 11° | 98 % |
+| Walk | 12 % → 0 % | 68° → 19° | 100 % |
+| Run | 7 % → 0 % | 48° → 9° | 97 % |
+| Jumping jacks | 0 % → 0 % (opens the legs 24°, same as before) | 39° → 11° | 98 % |
 
-`check-retarget` lo exige para cada clip de `data/clips/`. Vale también para la cámara en vivo (es el mismo retargeting).
+`check-retarget` requires it for each clip in `data/clips/`. It also applies to the live camera (it is the same retargeting).
 
-**Torso y brazos, por la misma razón.** De perfil la línea de los hombros también es profundidad: la cintura giraba ±20° y el giro de los hombros llegaba a ±40° en la carrera. Ahora cuestan más (`SHOULDER_TWIST_PENALTY`, `WAIST_TWIST_PENALTY`): cintura −12° a +7° en la caminata, hombros ±3° en la carrera. **El brazo de atrás**, que la cámara no ve de perfil, quedaba congelado en la pose de pie mientras el otro se movía: ahora se balancea en espejo del visible y a contratiempo, como al caminar (los dos se mueven 42°). Y la caminata no tiene ningún pico (una articulación que salta y vuelve al cuadro siguiente).
+**Torso and arms, for the same reason.** From the side the shoulder line is also depth: the waist twisted ±20° and the shoulder twist reached ±40° in the run. Now they cost more (`SHOULDER_TWIST_PENALTY`, `WAIST_TWIST_PENALTY`): waist −12° to +7° in the walk, shoulders ±3° in the run. **The back arm**, which the camera does not see from the side, stayed frozen in the standing pose while the other moved: now it swings mirroring the visible one and out of phase, like when walking (both move 42°). And the walk has no spike at all (a joint that jumps and comes back on the next frame).
 
-**Al repetir un clip.** Volvía de golpe de la última pose a la primera: 72° en una articulación en la carrera (cada 3,8 s), 144° en los jumping jacks. Ahora `sampleLoopStart` (`src/motion.js`) pasa de la última pose a la del clip en 0,3 s: como mucho 9° y 12° por cuadro de pantalla, menos que el 1 % más rápido del propio clip (`check-smooth`). Los `RobotMotion` de `motions/` se regeneraron: **las políticas de imitación entrenadas antes siguen la referencia vieja** y hay que reentrenarlas.
+**When a clip repeats.** It jumped from the last pose back to the first: 72° in one joint in the run (every 3,8 s), 144° in the jumping jacks. Now `sampleLoopStart` (`src/motion.js`) goes from the last pose to the clip's in 0,3 s: at most 9° and 12° per screen frame, less than the fastest 1 % of the clip itself (`check-smooth`). The `RobotMotion`s in `motions/` were regenerated: **imitation policies trained before follow the old reference** and must be retrained.
 
-### Límites del retargeting
+### Retargeting limits
 
-- **No se probó con una cámara real todavía.** Se probó con poses sintéticas, con el clip real de Juan y con la página en un navegador (`view.mimic` con una pose inyectada), pero no con una webcam en vivo.
-- **El rumbo es ruidoso de perfil.** El eje de las caderas va por la profundidad, que es lo que peor mide MediaPipe: en el clip de carrera de `data/` el rumbo oscila entre 24° y 101°. De frente a la cámara, que es el modo en vivo, no pasa. Para clips se va a tomar del desplazamiento de la persona.
-- **Sin desplazamiento en vivo.** La pelvis queda en el origen: en vivo no hay trayectoria. Los clips sí (ver arriba).
-- **La cintura del G1 gira poco** (unos 30° de inclinación), así que agacharse no se copia entero.
-- **Una persona.** `mimic` sigue a la que MediaPipe elija.
+- **Not tested with a real camera yet.** It was tested with synthetic poses, with Juan's real clip and with the page in a browser (`view.mimic` with an injected pose), but not with a live webcam.
+- **The heading is noisy from the side.** The hip axis goes along the depth, which is what MediaPipe measures worst: in the run clip from `data/` the heading oscillates between 24° and 101°. Facing the camera, which is the live mode, it does not happen. For clips it will be taken from the person's displacement.
+- **No live displacement.** The pelvis stays at the origin: live there is no trajectory. Clips do have one (see above).
+- **The G1's waist turns little** (about 30° of tilt), so crouching is not fully copied.
+- **One person.** `mimic` follows whichever one MediaPipe chooses.
 
-## Mundos: `view.setWorld(world)`
+## Worlds: `view.setWorld(world)`
 
-Los mundos donde el robot entrena y se muestra (SIM-3 del [plan del producto](../docs/plan-producto.md)). Un archivo por mundo en [`worlds/`](worlds), con el formato del contrato, leído por el entrenamiento y por la web, para que lo que se ve sea lo que se entrenó. Cada parámetro es un rango `[mín, máx]`: el entrenamiento sortea un valor por episodio; la web muestra el del medio.
+The worlds where the robot trains and is shown (SIM-3 of the [product plan](../docs/plan-producto.md)). One file per world in [`worlds/`](worlds), in the contract format, read by training and by the web, so that what is shown is what was trained. Each parameter is a range `[min, max]`: training draws one value per episode; the web shows the middle one.
 
 ```js
-import { WORLDS } from 'tridi-physics'; // los cuatro, en orden: plano, piedras, resbaloso, viento
-await view.setWorld(WORLDS[1]);          // corta un clip o la cámara; con otra escena, recarga el modelo y la política
-view.world();                            // el mundo actual, o null
-view.setConditions({ friction: 0.4, wind_mps: 8 }); // a mano, sobre el mundo actual; sobrevive a un cambio de lugar
+import { WORLDS } from 'tridi-physics'; // all four, in order: flat, stones, slippery, wind
+await view.setWorld(WORLDS[1]);          // stops a clip or the camera; with another scene, reloads the model and the policy
+view.world();                            // the current world, or null
+view.setConditions({ friction: 0.4, wind_mps: 8 }); // by hand, on top of the current world; survives a change of place
 view.conditions();                       // { friction, wind_mps, mass_scale, motor_scale, wind_newtons }
 ```
 
-| Mundo | Escena | Fricción del piso | Viento (m/s, de costado) | Masas | Motores | Empujones al entrenar (N) |
+| World | Scene | Floor friction | Wind (m/s, from the side) | Masses | Motors | Training pushes (N) |
 | --- | --- | --- | --- | --- | --- | --- |
 | `plano` | `scene_mjx.xml` | 1 | 0 | ×1 | ×1 | 0–300 |
 | `piedras` | `scene_mjx_stones.xml` | 0,8–1,2 | 0 | ×0,95–1,05 | ×0,9–1,1 | 0–300 |
 | `resbaloso` | `scene_mjx.xml` | 0,25–0,45 | 0 | ×0,95–1,05 | ×0,9–1,1 | 0–200 |
 | `viento` | `scene_mjx.xml` | 0,9–1,1 | 6–14 | ×0,9–1,1 | ×0,85–1,15 | 0–300 |
 
-El formato es el de "Mundos" en [`../docs/contrato.md`](../docs/contrato.md) (`title`, `scene`, `friction`, `wind_mps`, `mass_scale`, `motor_scale`, `push_n`), y cada archivo dice el porqué de sus valores en `why`.
+The format is the one in "Worlds" in [`../docs/contract.md`](../docs/contract.md) (`title`, `scene`, `friction`, `wind_mps`, `mass_scale`, `motor_scale`, `push_n`), and each file gives the reason for its values in `why`.
 
-- **Cómo se aplica** (`sim.applyWorld`): la fricción, en los pares de contacto con el piso (y con las piedras), que pisan la de las geometrías; las masas, en `body_mass` y `body_inertia`, y después `mj_setConst`; los motores, en `kp` y `kv` de cada actuador y en el tope de torque de cada articulación; el viento, como fuerza en el torso que se suma a los empujones: ½·ρ·Cd·A·v² con aire de 1,2 kg/m³ y Cd·A ≈ 0,5 m² (una persona de pie), así que 10 m/s son unos 30 N (`src/worlds.js`). Siempre parte de los valores del modelo, así que cambiar de mundo no acumula.
-- **Las piedras** son un mapa de alturas de 161×161 celdas de 5 cm sobre 8×8 m, con una semilla fija: siempre el mismo terreno. Lo genera `npm run make-stones-scene` a partir de `scene_mjx.xml` (el robot y los contactos no cambian; los pies tienen pares también con las piedras). Hay que regenerarlo si cambia `scene_mjx.xml`.
-- **`npm run check`** incluye `check-worlds`: cada mundo carga y sus parámetros llegan a MuJoCo. Informa, sin exigirlo, cuánto aguanta de pie la política de hoy (entrenada solo en plano): con los valores del medio aguanta los 10 s en los cuatro mundos. Los extremos de los rangos y los mundos que no vio son la prueba de verdad (SIM-5); con 40 N de viento, por ejemplo, se cae a los 3,5 s. Medir la robustez de verdad es SIM-5, con una política entrenada en estos mundos.
-- **Falta en Python:** el lector de `worlds/` para `training/env.py` (ENT-3) tiene que aplicar lo mismo que `applyWorld`, con los mismos campos.
+- **How it is applied** (`sim.applyWorld`): friction, in the contact pairs with the floor (and with the stones), which override the geometries' friction; masses, in `body_mass` and `body_inertia`, and then `mj_setConst`; motors, in each actuator's `kp` and `kv` and in each joint's torque limit; wind, as a force on the torso that adds to the pushes: ½·ρ·Cd·A·v² with air at 1,2 kg/m³ and Cd·A ≈ 0,5 m² (a standing person), so 10 m/s is about 30 N (`src/worlds.js`). It always starts from the model's values, so changing worlds does not accumulate.
+- **The stones** are a heightmap of 161×161 cells of 5 cm over 8×8 m, with a fixed seed: always the same terrain. It is generated by `npm run make-stones-scene` from `scene_mjx.xml` (the robot and the contacts do not change; the feet also have pairs with the stones). It must be regenerated if `scene_mjx.xml` changes.
+- **`npm run check`** includes `check-worlds`: each world loads and its parameters reach MuJoCo. It reports, without requiring it, how long today's policy (trained only on flat ground) stays standing: with the middle values it holds the full 10 s in all four worlds. The range extremes and the worlds it has not seen are the real test (SIM-5); with 40 N of wind, for example, it falls at 3,5 s. Measuring real robustness is SIM-5, with a policy trained in these worlds.
+- **Missing in Python:** the `worlds/` reader for `training/env.py` (ENT-3) has to apply the same as `applyWorld`, with the same fields.
 
-## Cómo funciona
+## How it works
 
-| Archivo | Qué hace |
+| File | What it does |
 | --- | --- |
-| `src/sim.js` | Carga el MJCF desde memoria, arranca en el keyframe `stand`, sostiene la pose y avanza la física al ritmo del reloj. No usa nada del navegador, por eso `npm run check` lo prueba en Node |
-| `src/load.js` | Baja el WASM de MuJoCo y los 39 archivos del G1, con progreso |
-| `src/viewer.js` | Un objeto de three.js por cada geometría visible de MuJoCo, movido cada cuadro a la pose que calculó MuJoCo. No sabe nada del G1: sirve para cualquier MJCF |
-| `src/pose.js` | Puntos de MediaPipe → puntos en los ejes del robot, filtrados (One Euro) y con histéresis de visibilidad. De Sombra |
-| `src/filters.js` | El filtro One Euro. De Sombra |
-| `src/retarget.js` | Pose → `qpos` del G1: la IK de Sombra sobre la cinemática de MuJoCo |
-| `src/fingers.js` | `createFingerSolver` (IK de dedos para `Dex3` / `Inspire`) y `createHandActuatorHook` (detección de actuadores físicos `nu=43`/`51`, *no-op* seguro en `nu=29`) |
-| `src/dex3.js` | Mallas cosméticas de manos `Dex3`/`Inspire` montadas en `wrist_yaw_link` cuando el modelo físico es de `29` DoF |
-| `src/motion.js` | Un `PoseClip` completo → `RobotMotion`, con el recorrido y el rumbo de la pelvis; también por tandas (`retargetClipAsync`) |
-| `scripts/retarget-clip.mjs` | `npm run retarget`: lo anterior sobre archivos |
-| `motions/` | Los `RobotMotion` de los clips de `data/clips/` |
-| `models/unitree_g1/g1_kinematics.xml` | El G1 sin mallas, para el retargeting (generado) |
-| `src/policy.js`, `src/ort.js` | La política entrenada (arriba) |
-| `src/index.js` | `createSimView`: carga, ciclo de física y dibujo, controles, `mimic`, `playClip` y `loadPolicy` |
-| `src/main.js`, `index.html` | La página de desarrollo, con el botón de la cámara (usa `data/live`) |
-| `scripts/check.mjs`, `check-retarget.mjs`, `check-policy.mjs`, `check-hand-hook.mjs` | Pruebas sin navegador con el mismo WASM: la física; el retargeting con poses sintéticas y el clip real de caminata; la política entrenada; y el hook físico de dedos (`29`/`43`/`51` DoF + cintura G1) |
-| `models/unitree_g1/` | El G1 de MuJoCo Menagerie, sin cambios ([README](models/unitree_g1/README.md)) |
+| `src/sim.js` | Loads the MJCF from memory, starts in the `stand` keyframe, holds the pose and advances the physics at the clock's pace. It uses nothing from the browser, that is why `npm run check` tests it in Node |
+| `src/load.js` | Downloads MuJoCo's WASM and the G1's 39 files, with progress |
+| `src/viewer.js` | One three.js object per visible MuJoCo geometry, moved each frame to the pose MuJoCo computed. It knows nothing about the G1: it works for any MJCF |
+| `src/pose.js` | MediaPipe points → points in the robot's axes, filtered (One Euro) and with visibility hysteresis. From Sombra |
+| `src/filters.js` | The One Euro filter. From Sombra |
+| `src/retarget.js` | Pose → G1 `qpos`: Sombra's IK over MuJoCo's kinematics |
+| `src/fingers.js` | `createFingerSolver` (finger IK for `Dex3` / `Inspire`) and `createHandActuatorHook` (detection of physical actuators `nu=43`/`51`, safe *no-op* at `nu=29`) |
+| `src/dex3.js` | Cosmetic `Dex3`/`Inspire` hand meshes mounted on `wrist_yaw_link` when the physical model is `29` DoF |
+| `src/motion.js` | A full `PoseClip` → `RobotMotion`, with the pelvis path and heading; also in batches (`retargetClipAsync`) |
+| `scripts/retarget-clip.mjs` | `npm run retarget`: the above on files |
+| `motions/` | The `RobotMotion`s of the clips in `data/clips/` |
+| `models/unitree_g1/g1_kinematics.xml` | The G1 without meshes, for retargeting (generated) |
+| `src/policy.js`, `src/ort.js` | The trained policy (above) |
+| `src/index.js` | `createSimView`: loading, physics and drawing loop, controls, `mimic`, `playClip` and `loadPolicy` |
+| `src/main.js`, `index.html` | The development page, with the camera button (uses `data/live`) |
+| `scripts/check.mjs`, `check-retarget.mjs`, `check-policy.mjs`, `check-hand-hook.mjs` | Tests without a browser using the same WASM: the physics; the retargeting with synthetic poses and the real walking clip; the trained policy; and the physical finger hook (`29`/`43`/`51` DoF + G1 waist) |
+| `models/unitree_g1/` | The G1 from MuJoCo Menagerie, unchanged ([README](models/unitree_g1/README.md)) |
 
-- **De pie sin política:** los actuadores del G1 son de posición (`kp=500` en `g1.xml`): cada motor lleva su articulación al ángulo que dice `ctrl`. Poner `ctrl` igual a la pose `stand` hace que el robot la sostenga, como una estatua rígida. No se equilibra: con un empujón se cae.
-- **Tiempo real:** la física avanza en pasos fijos de 2 ms (500 por segundo) hasta alcanzar el reloj. Si un cuadro tarda más de 1/30 s (pestaña oculta, compilación de shaders), no se recupera ese atraso: el robot va más lento un momento en vez de congelar la página.
-- **Empujón:** 250 N durante 0,1 s sobre el torso, en una dirección al azar: unos 0,75 m/s para 33 kg, suficiente para tumbarlo.
-- **Ejes:** MuJoCo usa z hacia arriba y three.js y hacia arriba; todo lo simulado cuelga de un grupo rotado -90° en x, así las poses se copian tal cual.
+- **Standing without a policy:** the G1's actuators are position actuators (`kp=500` in `g1.xml`): each motor takes its joint to the angle `ctrl` says. Setting `ctrl` equal to the `stand` pose makes the robot hold it, like a rigid statue. It does not balance: with a push it falls.
+- **Real time:** the physics advances in fixed 2 ms steps (500 per second) until it catches up with the clock. If a frame takes longer than 1/30 s (hidden tab, shader compilation), that delay is not recovered: the robot goes slower for a moment instead of freezing the page.
+- **Push:** 250 N for 0,1 s on the torso, in a random direction: about 0,75 m/s for 33 kg, enough to knock it over.
+- **Axes:** MuJoCo uses z up and three.js y up; everything simulated hangs from a group rotated -90° in x, so poses are copied as they are.
 
-## Números medidos (Mac M5, 23 de octubre)
+## Measured numbers (Mac M5, October 23)
 
-| Qué | Valor |
+| What | Value |
 | --- | --- |
-| G1 en WASM (Node), un núcleo | 25.000 pasos/s, 50 veces más rápido que el tiempo real |
-| G1 nativo (Python), un núcleo | 44.700 pasos/s con `g1.xml`, 60.000 con `g1_mjx.xml` (cápsulas) |
-| En el navegador | 500 pasos/s a x1,00 del tiempo real, 60 cuadros por segundo |
-| Descarga | 30 MB: WASM 10,7 MB (2,7 MB comprimido) y mallas 19 MB; y solo si se carga una política, 14 MB más de onnxruntime-web (3,7 MB comprimido) |
+| G1 in WASM (Node), one core | 25.000 steps/s, 50 times faster than real time |
+| Native G1 (Python), one core | 44.700 steps/s with `g1.xml`, 60.000 with `g1_mjx.xml` (capsules) |
+| In the browser | 500 steps/s at x1,00 of real time, 60 frames per second |
+| Download | 30 MB: WASM 10,7 MB (2,7 MB compressed) and meshes 19 MB; and only if a policy is loaded, 14 MB more of onnxruntime-web (3,7 MB compressed) |
 
-## Límites conocidos
+## Known limits
 
-- **Sin equilibrio:** el G1 sostiene una pose fija; caminar o recuperarse de un empujón es trabajo de la política.
-- **Dos variantes del modelo:** `scene.xml` (mallas, motores rígidos) es la que se ve hoy. `scene_mjx.xml` (cápsulas, motores más blandos) es la que se va a usar para entrenar; sin política se cae, porque sus motores son más blandos. Una política solo funciona sobre el modelo con que se entrenó, así que la web va a cargar `scene_mjx.xml` cuando haya política. Detalle en [`../docs/decisiones/2026-10-23-robot-g1.md`](../docs/decisiones/2026-10-23-robot-g1.md).
-- **Dos copias de MediaPipe en el build:** la página importa `tridi-live` (`../data/live`), que no tiene `node_modules` en el deploy; `vite.config.js` hace que `@mediapipe/tasks-vision` se resuelva desde este paquete. Quien importe `tridi-live` desde otra carpeta (`web/`) necesita el mismo alias.
-- **Peso de la descarga:** 30 MB en la primera visita; si pesa en celulares, se pueden simplificar las mallas.
+- **No balance:** the G1 holds a fixed pose; walking or recovering from a push is the policy's job.
+- **Two model variants:** `scene.xml` (meshes, rigid motors) is the one shown today. `scene_mjx.xml` (capsules, softer motors) is the one that will be used for training; without a policy it falls, because its motors are softer. A policy only works on the model it was trained with, so the web will load `scene_mjx.xml` when there is a policy. Details in [`../docs/decisiones/2026-10-23-robot-g1.md`](../docs/decisiones/2026-10-23-robot-g1.md).
+- **Two copies of MediaPipe in the build:** the page imports `tridi-live` (`../data/live`), which has no `node_modules` in the deploy; `vite.config.js` makes `@mediapipe/tasks-vision` resolve from this package. Whoever imports `tridi-live` from another folder (`web/`) needs the same alias.
+- **Download weight:** 30 MB on the first visit; if it is heavy on phones, the meshes can be simplified.

@@ -1,4 +1,4 @@
-"""Video (or .zip of videos) -> PoseClip of one subject, as docs/contrato.md defines it.
+"""Video (or .zip of videos) -> PoseClip of one subject, as docs/contract.md defines it.
 
     uv run --project data python -m data.extract <video.mp4|videos.zip> [--click x,y] [--out data/clips] [--id clip_...]
 """

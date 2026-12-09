@@ -56,12 +56,12 @@ def c1(clip: str) -> dict:
     h = a["h"]
     led = a["led"]
     return {"ok": not a["problems"], "problems": a["problems"],
-            "facts": [f"error de piernas con la pelvis sostenida {h['rms'][a['legs']].mean():.3f} rad "
-                      f"({led['rms'][a['legs']].mean():.3f} apuntando adelante lo que atrasa cada motor)",
-                      f"pies en el piso cuando la referencia lo dice {100 * h['contact_agree']:.0f} % "
-                      f"({100 * led['contact_agree']:.0f} % apuntando adelante)",
-                      f"pie apoyado que patina {a['k']['slip_speed']:.2f} m/s",
-                      f"retraso máximo de un motor {1000 * h['delay_s'].max():.0f} ms"]}
+            "facts": [f"leg error with the pelvis held {h['rms'][a['legs']].mean():.3f} rad "
+                      f"({led['rms'][a['legs']].mean():.3f} aiming ahead by each motor's delay)",
+                      f"feet on the floor when the reference says so {100 * h['contact_agree']:.0f} % "
+                      f"({100 * led['contact_agree']:.0f} % aiming ahead)",
+                      f"planted foot slipping {a['k']['slip_speed']:.2f} m/s",
+                      f"max delay of a motor {1000 * h['delay_s'].max():.0f} ms"]}
 
 
 def c2(clip: str) -> dict:
@@ -110,7 +110,7 @@ def c2(clip: str) -> dict:
     zmp = com[:, :2] - com[:, 2:3] / 9.81 * acc[:, :2]
     outside = np.array([distance_outside(p, pts) for p, pts in zip(zmp, support)])
     finite = outside[np.isfinite(outside)]
-    walking = "caminar" in clip or "walk" in clip
+    walking = "caminar" in clip or "walk" in clip  # "caminar" (walk) is the Spanish word in clip ids
     # A walk has no flight phase (c1 checks float_share <= 5 %), so any frame with no foot down is out of
     # balance. Motions with flight (running, jumping jacks) have no floor support while airborne: their
     # ZMP is judged over the stance decisions (`finite`), when at least one foot is on the floor.
@@ -123,16 +123,16 @@ def c2(clip: str) -> dict:
     body = np.array([any(p in n for p in ("hip", "knee", "ankle", "waist")) for n in names])
     if (sat * body).max() > TORQUE_SHARE:
         j = int(np.argmax(sat * body))
-        problems.append(f"{names[j]} está al límite de torque en {100 * sat[j]:.0f} % de las decisiones, aun con la pelvis sostenida")
+        problems.append(f"{names[j]} is at its torque limit in {100 * sat[j]:.0f} % of the decisions, even with the pelvis held")
     if off > ZMP_SHARE:
-        problems.append(f"el ZMP queda fuera de los pies apoyados en {100 * off:.0f} % de las decisiones: "
-                        "la referencia no está en equilibrio y la política tiene que cambiarla para no caerse")
+        problems.append(f"the ZMP is outside the planted feet in {100 * off:.0f} % of the decisions: "
+                        "the reference is not balanced and the policy has to change it to avoid falling")
     worst = np.argsort(-sat)[:3]
     return {"ok": not problems, "problems": problems,
-            "facts": ["motores al límite (pelvis sostenida): " + ", ".join(f"{names[j]} {sat[j]:.0%}" for j in worst),
-                      f"ZMP fuera del apoyo (> {100 * ZMP_TOL_M:.0f} cm): {off:.0%} de las decisiones; "
-                      f"sin ningún pie apoyado: {np.mean(~np.isfinite(outside)):.0%}; "
-                      f"distancia p95 {100 * (np.percentile(finite, 95) if len(finite) else 0):.0f} cm"]}
+            "facts": ["motors at the limit (pelvis held): " + ", ".join(f"{names[j]} {sat[j]:.0%}" for j in worst),
+                      f"ZMP outside the support (> {100 * ZMP_TOL_M:.0f} cm): {off:.0%} of the decisions; "
+                      f"no foot planted: {np.mean(~np.isfinite(outside)):.0%}; "
+                      f"p95 distance {100 * (np.percentile(finite, 95) if len(finite) else 0):.0f} cm"]}
 
 
 def sole_points(model: mujoco.MjModel, data: mujoco.MjData, side: str) -> list[tuple[np.ndarray, float, int]]:
@@ -228,9 +228,9 @@ def c3(clip: str, steps: int) -> dict:
     model.eval()
     followed, duration, _, _ = follow(model, str(tmp))
     ok = followed >= C3_PASS * duration
-    return {"ok": ok, "problems": [] if ok else [f"en {steps:,} pasos no aprende ni el primer segundo ({followed:.2f} de {duration:.2f} s): "
-                                                 "revisar recompensa y observación antes de entrenar más"],
-            "facts": [f"sigue {followed:.2f} s de {duration:.2f} s"]}
+    return {"ok": ok, "problems": [] if ok else [f"in {steps:,} steps it does not even learn the first second ({followed:.2f} of {duration:.2f} s): "
+                                                 "check the reward and observation before training more"],
+            "facts": [f"follows {followed:.2f} s of {duration:.2f} s"]}
 
 
 def c4(clip: str) -> dict:
@@ -243,9 +243,9 @@ def c4(clip: str) -> dict:
     first, last = rows[:fifth], rows[-fifth:]
     gain = ep(last) / ep(first) - 1
     ok = gain >= C4_GAIN and rew(last) > rew(first)
-    return {"ok": ok, "problems": [] if ok else [f"en {C4_STEPS:,} pasos el episodio crece {gain:+.0%} y la recompensa "
-                                                 f"{rew(first):.3f} → {rew(last):.3f}: no está aprendiendo"],
-            "facts": [f"episodio {ep(first):.2f} → {ep(last):.2f} s ({gain:+.0%}), recompensa {rew(first):.3f} → {rew(last):.3f}"]}
+    return {"ok": ok, "problems": [] if ok else [f"in {C4_STEPS:,} steps the episode grows {gain:+.0%} and the reward "
+                                                 f"{rew(first):.3f} → {rew(last):.3f}: it is not learning"],
+            "facts": [f"episode {ep(first):.2f} → {ep(last):.2f} s ({gain:+.0%}), reward {rew(first):.3f} → {rew(last):.3f}"]}
 
 
 def main() -> None:
@@ -260,8 +260,8 @@ def main() -> None:
     global SHARED
     SHARED = args.shared
     wanted = args.only.split(",")
-    names = {"c1": "C1 referencia factible", "c2": "C2 física factible", "c3": f"C3 sobreajuste de {C3_SECONDS:g} s",
-             "c4": f"C4 humo de {C4_STEPS / 1e6:g} M pasos"}
+    names = {"c1": "C1 feasible reference", "c2": "C2 feasible physics", "c3": f"C3 {C3_SECONDS:g} s overfit",
+             "c4": f"C4 {C4_STEPS / 1e6:g} M-step smoke test"}
     runs = {"c1": lambda: c1(args.clip), "c2": lambda: c2(args.clip), "c3": lambda: c3(args.clip, args.steps_c3),
             "c4": lambda: c4(args.clip)}
     out = RUNS / f"checks-{Path(args.clip).stem}"
@@ -279,16 +279,16 @@ def main() -> None:
         for problem in r["problems"]:
             print(f"   ✗ {problem}")
     store.write_text(json.dumps(results, ensure_ascii=False, indent=1))
-    lines = [f"# Controles de {args.clip}", ""]
+    lines = [f"# Checks for {args.clip}", ""]
     for key in sorted(results):
         r = results[key]
         lines += [f"## {'✅' if r['ok'] else '❌'} {names[key]}", ""]
         lines += [f"- {fact}" for fact in r["facts"]] + [f"- **{p}**" for p in r["problems"]] + [""]
     missing = [names[k] for k in names if k not in results]
     passed = all(r["ok"] for r in results.values()) and not missing
-    verdict = ("Listo para entrenar largo." if passed else
-               "No entrenar largo todavía: " + ("arreglar lo marcado ❌ primero." if not all(r["ok"] for r in results.values())
-                                               else "faltan " + ", ".join(missing) + "."))
+    verdict = ("Ready to train long." if passed else
+               "Do not train long yet: " + ("fix what is marked ❌ first." if not all(r["ok"] for r in results.values())
+                                               else "missing " + ", ".join(missing) + "."))
     print(f"\n{verdict}")
     lines.append(f"**{verdict}**")
     (out / "report.md").write_text("\n".join(lines) + "\n")

@@ -131,7 +131,7 @@ def main() -> None:
                f"rollouts.npz with the contract's arrays ({len(npz['t'])} rows)")
     expect(client.get("/datasets/clip_nope.zip").status_code == 404, "a missing dataset is 404")
 
-    # --- The delivery (docs/contrato.md, "La entrega de un clip")
+    # --- The delivery (docs/contract.md, "La entrega de un clip")
     r = client.get(f"/deliveries/{clip_id}/delivery.json")
     expect(r.status_code == 200, "GET /deliveries/{clip_id}/delivery.json")
     d = r.json()

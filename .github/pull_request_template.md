@@ -4,4 +4,4 @@
 
 ## Touches another area?
 
-<!-- Folder and owner, or "no". If it changes docs/contrato.md, say so. -->
+<!-- Folder and owner, or "no". If it changes docs/contract.md, say so. -->

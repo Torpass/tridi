@@ -1,6 +1,6 @@
 // The landing's copy in every language (src/i18n.js). English is the original, written for a US
 // robotics team; Spanish is translated from it. Keys are grouped by chapter. Every claim here must be
-// backed by yc/verdad-hoy.md and the "true today" table in docs/pitch/pitch-producto.md.
+// backed by yc/truth-today.md and the "true today" table in docs/pitch/pitch-producto.md.
 import { dict } from '../i18n.js';
 
 export const { T, t, A } = dict({

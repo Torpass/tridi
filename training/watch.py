@@ -55,7 +55,7 @@ def sparkline(values: list[float], width: int = 40) -> str:
 
 def render(run: Path, rows: list[dict[str, float]], total: int) -> str:
     if not rows:
-        return f"{run.name}: esperando la primera fila de progress.csv…"
+        return f"{run.name}: waiting for the first row of progress.csv…"
     last = rows[-1]
     recent = rows[-RECENT:]
     done = min(1.0, last["step"] / total)
@@ -66,14 +66,14 @@ def render(run: Path, rows: list[dict[str, float]], total: int) -> str:
     filled = int(done * BAR)
     lines = [
         f"{run.name}   {'█' * filled}{'░' * (BAR - filled)}  {100 * done:5.1f} %",
-        f"  pasos      {last['step'] / 1e6:6.2f} M de {total / 1e6:g} M   ({speed / 1e3:.1f} mil por segundo)",
-        f"  tiempo     lleva {duration(last['seconds'])} · faltan ~{duration(left)}" if left == left else "",
-        f"  de pie     {episode:4.1f} s por intento, de {EPISODE_CAP_S:g} (sube = está aprendiendo)",
-        f"  premio     {reward:.3f} por paso",
-        f"  curva      {sparkline([r['episode_s'] for r in rows])}  (segundos de pie, todo el run)",
+        f"  steps      {last['step'] / 1e6:6.2f} M of {total / 1e6:g} M   ({speed / 1e3:.1f} k per second)",
+        f"  time       {duration(last['seconds'])} elapsed · ~{duration(left)} left" if left == left else "",
+        f"  standing   {episode:4.1f} s per attempt, of {EPISODE_CAP_S:g} (rising = it is learning)",
+        f"  reward     {reward:.3f} per step",
+        f"  curva      {sparkline([r['episode_s'] for r in rows])}  (seconds standing, whole run)",
     ]
     if last["step"] >= total:
-        lines.append("  terminado")
+        lines.append("  done")
     return "\n".join(line for line in lines if line)
 
 

@@ -825,7 +825,7 @@ export async function createSimView(canvas, { onProgress, onStats, mirror = true
     },
     /**
      * Puts the robot in a place (an entry of SCENES, or a scene data/ detected in a video; format
-     * in docs/contrato.md): its furniture is solid, and its loose objects can be pushed and knocked
+     * in docs/contract.md): its furniture is solid, and its loose objects can be pushed and knocked
      * over. null takes it away. It combines with the world (a slippery kitchen). Rebuilds the model
      * (a moment) and brings the policy back. Ends a clip or a camera copy.
      */

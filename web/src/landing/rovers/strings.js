@@ -1,5 +1,5 @@
 // Bilingual ES/EN copy for the dedicated Tridi Rovers 3D landing (/rovers).
-// Every claim is backed by docs/caso-luigi-sim2real.md, physics/models/luigi_lab3/, and physics/models/luigi_lab4/.
+// Every claim is backed by docs/luigi-sim2real-case.md, physics/models/luigi_lab3/, and physics/models/luigi_lab4/.
 import { dict } from '../../i18n.js';
 
 export const { T, t, A } = dict({

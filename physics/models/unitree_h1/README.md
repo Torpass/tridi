@@ -1,5 +1,5 @@
 # Unitree H1
 
-Modelo MJCF del Unitree H1 (19 articulaciones, sin manos) de [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/unitree_h1), commit `98a70c5` (3 de noviembre de 2026), sin cambios. Licencia BSD-3-Clause de Unitree Robotics, en [`LICENSE`](LICENSE); el README original está en [`MENAGERIE.md`](MENAGERIE.md).
+MJCF model of the Unitree H1 (19 joints, no hands) from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/unitree_h1), commit `98a70c5` (November 3, 2026), unchanged. BSD-3-Clause license from Unitree Robotics, in [`LICENSE`](LICENSE); the original README is in [`MENAGERIE.md`](MENAGERIE.md).
 
-Es el segundo humanoide de Tridi (plan v2, pilar D): otro tamaño que el G1, para que nada dependa de un robot. Trae motores de torque; `training/robot.py` los convierte en servos PD con las ganancias de [`robots/h1.json`](../../../robots/h1.json).
+It is Tridi's second humanoid (plan v2, pillar D): a different size from the G1, so that nothing depends on a single robot. It comes with torque motors; `training/robot.py` turns them into PD servos with the gains from [`robots/h1.json`](../../../robots/h1.json).

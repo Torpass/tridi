@@ -1,5 +1,5 @@
 // The wind made visible: thin streaks of air that flow past the robot, curling a little, in the
-// direction and at the speed of the wind the physics is applying (sim.wind and the "Viento"
+// direction and at the speed of the wind the physics is applying (sim.wind and the "Wind"
 // slider), in any world, or of another wind given as `wind` (a replay, which has no dynamics).
 // No wind, no streaks.
 import * as THREE from 'three';

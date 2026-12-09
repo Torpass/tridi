@@ -1,4 +1,4 @@
-// Landing-exclusive 3D world ("Año 10000" — Detroit: Become Human x SpaceX/Tesla x Cyberpunk).
+// Landing-exclusive 3D world ("Year 10000" — Detroit: Become Human x SpaceX/Tesla x Cyberpunk).
 // Synchronous (zero external .glb fetches), strictly decoupled from city.js (#/simulations),
 // enforces STAGE_CLEAR (containing KEEP_CLEAR), adds zero extra shadow/dynamic lights,
 // maintains <= 42 draw calls, and disposes 100% of owned GPU resources on undress().
@@ -1211,7 +1211,7 @@ function buildCyberWedgeEvs(world, isSmallScreen, tracker) {
 }
 
 /**
- * Dresses the Three.js scene with the landing-exclusive "Año 10000" robotics plaza & street.
+ * Dresses the Three.js scene with the landing-exclusive "Year 10000" robotics plaza & street.
  * @param {THREE.Scene} scene
  * @param {THREE.WebGLRenderer} renderer
  * @returns {(() => void) & { group: THREE.Group, update: (dt?: number, elapsed?: number) => void, setGymWash: (amount?: number, center?: [number, number]) => void, undress: () => void }}

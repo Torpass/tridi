@@ -1,7 +1,7 @@
 // Live guard against arms squashed in depth. An elbow raised toward the camera barely moves in the
 // image: it moves in depth, MediaPipe's weakest axis, and the model tends to keep it near the body's
 // plane. The upper arm then comes out short and pointing down, and the robot read "elbow up in
-// front" as "hand down" (docs/investigacion/2026-10-24-brazos-humanos-en-vivo.md).
+// front" as "hand down" (docs/research/2026-10-24-brazos-humanos-en-vivo.md).
 //
 // A bone does not change length. Each arm segment's length is learned from the frames where it
 // looks longest (the arm across the image), and a segment that comes out shorter than that gets the

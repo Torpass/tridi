@@ -1,6 +1,6 @@
 # Tridi: context for agents
 
-Private company repo of **Tridi** (`juanevillam/tridi`): Juan, Pastor, César and Ale. Tridi is for Physical AI: it turns video and CAD hardware designs into physics simulations (MuJoCo) and trained controllers (`ONNX` at 50 Hz + deterministic native C/firmware for real-world Sim-to-Real transfer). Current product roadmap and task board: [`docs/ROADMAP.md`](docs/ROADMAP.md). Write the reason next to every threshold or magic number.
+Private company repo of **Tridi** (`juanevillam/tridi`): Juan, Pastor and Ale (César left the team in November 2026; the YC W27 application still lists four founders, as submitted). Tridi is for Physical AI: it turns video and CAD hardware designs into physics simulations (MuJoCo) and trained controllers (`ONNX` at 50 Hz + deterministic native C/firmware for real-world Sim-to-Real transfer). Current product roadmap and task board: [`docs/ROADMAP.md`](docs/ROADMAP.md). Write the reason next to every threshold or magic number.
 
 ## Where the company stands (read this first)
 
@@ -66,10 +66,10 @@ Rules and template in [`docs/bitacora/README.md`](docs/bitacora/README.md) and [
 | --- | --- | --- | --- |
 | Juan (CTO) | @juanevillam | Data (video and camera → `PoseClip`, video server), training, infra/security, much of the web | `data/`, `training/`, `web/` |
 | Pastor (CEO) | @torpass | Physics engine, robot, retargeting, 3D render, hardware catalog, training | `physics/`, `training/` |
-| César (CIO/CTO) | @cisorm | The web app & Assembler screens | `web/` |
+| César (left Nov 2026) | @cisorm | Built the web app & Assembler screens; `web/` is now Juan's | — |
 | Ale (COO) | @alehernandezt | Strategy, industrial verticals, unit economics, YC application, customer conversations | `docs/`, `yc/` |
 
-Exact submitted YC W27 application and 25/25/25/25 equity split live in [`yc/yc-w27-reference.md`](yc/yc-w27-reference.md).
+Founders today: Pastor, Juan and Ale. The YC W27 application was submitted with four founders and a 25/25/25/25 split and stays as submitted; the exact text lives in [`yc/yc-w27-reference.md`](yc/yc-w27-reference.md).
 
 ## Conventions
 

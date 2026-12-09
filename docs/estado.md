@@ -1,6 +1,6 @@
 # Estado Actual — Tridi (Diciembre 2026)
 
-> **Dónde está cada área hoy (26 de noviembre de 2026).** Es lo primero que lee el equipo (**Juan, Pastor, César y Ale**) o su agente al empezar una sesión. El tablero ejecutivo está en [`ROADMAP.md`](ROADMAP.md), el índice general en [`README.md`](README.md) y el historial por sesión en [`bitacora/`](bitacora).
+> **Dónde está cada área hoy (26 de noviembre de 2026).** Es lo primero que lee el equipo (**Juan, Pastor y Ale**; César dejó el equipo en noviembre de 2026) o su agente al empezar una sesión. El tablero ejecutivo está en [`ROADMAP.md`](ROADMAP.md), el índice general en [`README.md`](README.md) y el historial por sesión en [`bitacora/`](bitacora).
 
 ---
 
@@ -44,7 +44,9 @@
 
 ---
 
-## César: Pantallas de Aplicación y Factory Assembler (`web/src/screens/`)
+## César (dejó el equipo en nov 2026): Pantallas de Aplicación y Factory Assembler (`web/src/screens/`)
+
+> Lo que sigue es lo que César dejó hecho. `web/` pasa a Juan; `TODO(juan)`: confirmar quién toma lo que quedaba de César.
 
 - **Funciona (`C-1..C-3` ✅):**
   - Navegación completa de la aplicación (`#/`, `#/live`, `#/upload`, `#/simulations`, `#/assembler`, `#/milestones`, `#/delivery`), conexión con el servidor de video y traducción bilingüe ES/EN verificada (`590+` claves).

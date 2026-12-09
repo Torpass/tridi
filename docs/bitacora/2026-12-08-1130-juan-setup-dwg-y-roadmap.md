@@ -115,3 +115,30 @@ Seguir el handoff de regreso: dejar la Mac nueva lista, transcribir el audio de 
 - Leída la aplicación W27 en `apply.ycombinator.com` (Chrome de Juan). Las 23 respuestas de las secciones Founders, Company, Progress, Idea, Equity y Curious coinciden palabra por palabra con `yc/yc-w27-reference.md`, igual que las de "hack" y "most impressive" de cada fundador.
 - Agregada la §2b con lo que faltaba (cosas construidas, premios, programas, experiencia), **sin** teléfonos, correos ni fechas de nacimiento, porque el repo es público.
 - Notas para la entrevista: el formulario enlaza `tridi-alpha.vercel.app` como URL y producto, y dice *live and open source*: el espejo de Vercel debe seguir al día y el código abierto hasta la decisión.
+
+## Prompt: llave del espejo creada, ship, mensajes al equipo
+
+- Juan creó la deploy key: `MIRROR_DEPLOY_KEY` está en los secretos (21:01 UTC) y le mandó la llave pública a Pastor.
+- **Ship `c7a2dcc`:** servicio de video, workflow del espejo, regla de Cloudflare y la verificación de la aplicación YC. Deploy a Cloudflare OK.
+- El primer "Sync public mirror" falló con `Permission denied (publickey)`: es lo esperado hasta que Pastor agregue la llave en `Torpass/tridi`. Después: `gh run rerun 48161028993` o "Run workflow" en Actions.
+- El repo sigue público por decisión de Juan; a futuro se separará en uno público y uno privado.
+- Mensajes para Pastor (aplicación completa de Vercel) y para el equipo (roadmap actual).
+
+## Prompt: el job del espejo falló
+
+- El fallo del correo (21:04) fue por la llave: Pastor no la había agregado. Ya la agregó: relanzado el job, sincronizó `Torpass/tridi` (`dab45ee`) sin `yc/` ni `docs/reuniones/`. Vercel sirve el mismo bundle que trytridi.com (`index-E4QsA_N9.js`).
+- Encontrado: en Vercel `/industrial` (y cualquier ruta que no sea `/`) daba 404 al entrar directo o recargar, porque `vercel.json` no tenía la redirección SPA que Cloudflare Pages hace sola. Agregado `rewrites` → `/index.html` (Vercel sirve primero los archivos reales, así que los assets no cambian).
+- No se manda el mensaje del roadmap al equipo: Juan lo hará cuando termine las iteraciones.
+
+## Prompt: Pastor confirmó la llave; la aplicación de Vercel se perdió
+
+- Pastor confirmó que agregó la deploy key (ya verificado con la sincronización `dab45ee`).
+- La aplicación a Vercel no se puede recuperar: Vercel no muestra aplicaciones pasadas, no hubo correo con el contenido y Pastor no tiene copia. Anotado en `yc/aplicaciones/README.md`, con la lección de guardar `respuestas.md` el mismo día del envío.
+
+## Prompt: apareció la aplicación de Vercel X; guiones de los videos; César ya no está
+
+- Juan encontró en Descargas `vercel_x_answers_en.pdf` (el documento del que se copiaron las respuestas) y los dos videos. Audio extraído con ffmpeg y transcrito con whisper.cpp `large-v3-turbo`. Los videos y el PDF quedan fuera del repo.
+- Nuevo `yc/aplicaciones/vercel-x/` (`README.md`, `respuestas.md` sin correo, `video-guion.md` por persona) y `yc/aplicaciones/w27/` (`README.md`, `video-guion.md`). El guion de Vercel del PDF coincide frase por frase con el audio.
+- Revisión de afirmaciones de Vercel: "461 bytes of C" son 461 bytes de **RAM** (22 %), no de código; "30-year Rockwell engineer" respaldado por `reunion-zaka.md` ("casi 30 años"); "largest factories" sin respaldo (`TODO(ale)`); el borrador tenía placeholders (X handle, enlace del video, full-time, cómo nos enteramos): `TODO(pastor)` qué se puso.
+- César dejó el equipo (salió del video de Vercel por falta de tiempo). Fundadores hoy: Pastor, Juan y Ale. W27 queda como se envió, con cuatro. Actualizados AGENTS.md, CONTRIBUTING.md, `docs/estado.md`, `docs/ROADMAP.md` (`S-1`, `S-2` sin César), `yc/README.md`, `yc/verdad-hoy.md`, `yc/fundadores.md` y la skill `tridi`. `web/` pasa a Juan.
+- Pendiente de decisión: el pie de la web (`web/src/navigation.js`) todavía lista a César entre los cofundadores; no se tocó mientras YC decide.

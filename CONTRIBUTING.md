@@ -44,7 +44,7 @@ Cada área vive en su carpeta para que dos personas casi nunca editen el mismo a
 | Pastor | Física, robot, retargeting y render 3D | `physics/` |
 | Juan | Datos: video y cámara → `PoseClip`; servidor de videos | `data/` |
 | Pastor y Juan | Entrenamiento de la política | `training/` |
-| César | La app web | `web/` |
+| Juan (antes César, que dejó el equipo en nov 2026) | La app web | `web/` |
 | Ale | Estrategia, pitch, YC | `docs/`, `yc/` |
 
 ## Lo compartido: el contrato

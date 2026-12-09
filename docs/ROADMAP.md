@@ -1,6 +1,6 @@
 # Roadmap Ejecutivo y Estado del Producto — Tridi (Diciembre 2026)
 
-> **Para leer en 3 minutos:** Este es el documento principal de estado de **Tridi (`juanevillam/tridi`)**. Resume cómo funciona nuestro ecosistema sobre **1 motor físico compartido (`MuJoCo` Python + WebAssembly)** y **3 verticales de negocio** (Humanoides, Robots/Mecatrónica y Plantas Industriales P&ID), qué está desplegado hoy en producción (`trytridi.com`) y qué tareas tiene asignadas cada integrante (**Juan, Pastor, César y Ale**).
+> **Para leer en 3 minutos:** Este es el documento principal de estado de **Tridi (`juanevillam/tridi`)**. Resume cómo funciona nuestro ecosistema sobre **1 motor físico compartido (`MuJoCo` Python + WebAssembly)** y **3 verticales de negocio** (Humanoides, Robots/Mecatrónica y Plantas Industriales P&ID), qué está desplegado hoy en producción (`trytridi.com`) y qué tareas tiene asignadas cada integrante (**Juan, Pastor y Ale**; César dejó el equipo en noviembre de 2026).
 > Para detalles de implementación a nivel de código, pines o infraestructura, consulta los manuales de Capa 2 en [`docs/architecture-and-sim2real.md`](architecture-and-sim2real.md) y [`docs/infra-and-security.md`](infra-and-security.md).
 
 ---
@@ -99,8 +99,8 @@
 
 ### 🔗 Compartido
 
-- [ ] **`S-1` · César + Juan · Sistema común de las landings:** tarjetas, móvil y navegación iguales en `/`, `/rovers` e `/industrial`.
-- [ ] **`S-2` · Pastor + César · Catálogo de objetos 3D reutilizable:** que los objetos de las landings (tanques, cintas, silos, válvulas) sean los mismos que usan las simulaciones industriales.
+- [ ] **`S-1` · Juan (antes con César) · Sistema común de las landings:** tarjetas, móvil y navegación iguales en `/`, `/rovers` e `/industrial`.
+- [ ] **`S-2` · Pastor + Juan (antes César) · Catálogo de objetos 3D reutilizable:** que los objetos de las landings (tanques, cintas, silos, válvulas) sean los mismos que usan las simulaciones industriales.
 - [x] **`S-3a` · Juan · Servidor de video siempre encendido en la Mac de Juan:** servicio `launchd` (`data/service.sh install`): arranca al iniciar sesión, se reinicia si se cae y evita que la Mac se duerma; túnel forzado a HTTP/2 porque algunas redes bloquean QUIC. Nube (GCP u otra) a evaluar a inicios de 2027.
 - [ ] **`S-4` · Juan · `juanevillam/tridi` vuelve a ser público (8 dic) mientras Vercel evalúa la aplicación** (enlazaron este repo). Expuesto hoy: `yc/` (aplicación YC, equity) y `docs/reuniones/` (audio de ZAKA). Decidir: sacar esas carpetas a un repo privado ya, y limpiar el historial cuando haya respuesta. Tras las respuestas de Vercel y YC: repo privado y borrar el espejo `Torpass/tridi`.
 - [ ] **`S-5` · Juan + Pastor · Espejo `Torpass/tridi` automático:** `.github/workflows/mirror.yml` sincroniza `main` en cada push (sin `yc/`, `docs/reuniones/` ni workflows). Falta: Juan crea la deploy key y la guarda como secreto `MIRROR_DEPLOY_KEY`; Pastor (admin del espejo) agrega la llave pública con permiso de escritura.

@@ -1,6 +1,6 @@
 ---
 name: tridi
-description: Tridi team workflow (Juan, Pastor, César, Ale). Use it to set up a teammate's machine (/tridi setup - clone juanevillam/tridi, hooks, dependencies, personal branch), to catch up on where the company and the YC application stand (/tridi estado), and whenever working in the tridi repo - syncing with main, shipping with scripts/ship.sh, keeping the session log in docs/bitacora, auto-syncing the 2-layer documentation in docs/, or working on the Y Combinator application in yc/. Trigger on /tridi, "set up tridi", "ponme al día", "ship this", "update the bitácora", or any work inside the tridi repo.
+description: Tridi team workflow (Juan, Pastor, Ale). Use it to set up a teammate's machine (/tridi setup - clone juanevillam/tridi, hooks, dependencies, personal branch), to catch up on where the company and the YC application stand (/tridi estado), and whenever working in the tridi repo - syncing with main, shipping with scripts/ship.sh, keeping the session log in docs/bitacora, auto-syncing the 2-layer documentation in docs/, or working on the Y Combinator application in yc/. Trigger on /tridi, "set up tridi", "ponme al día", "ship this", "update the bitácora", or any work inside the tridi repo.
 ---
 
 # Tridi: team workflow
